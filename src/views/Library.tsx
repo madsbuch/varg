@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Category, Exercise } from "../types";
 import { useApp } from "../lib/app-context";
 import { libraryFor } from "../lib/library";
@@ -6,6 +6,10 @@ import { collapsePRs, prKindLabel } from "../lib/prs";
 import ExerciseAnim from "../components/ExerciseAnim";
 import { Sheet } from "../components/ui";
 import { formatSeconds, kmFromMeters, roundW } from "../lib/units";
+import { MusicScreen, type MusicRoute } from "./Music";
+import { useBackHandler } from "../lib/back";
+import { scrollContentTop } from "../lib/scroll";
+import { IconMusic } from "../components/icons";
 
 const CATEGORIES: (Category | "all")[] = [
   "all",
@@ -29,6 +33,13 @@ export default function Library() {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<Category | "all">("all");
   const [open, setOpen] = useState<Exercise | null>(null);
+  // The music library's screens, as a stack on top of this page: Back pops one (Spec: SKP-2).
+  const [stack, setStack] = useState<MusicRoute[]>([]);
+  const push = useCallback((r: MusicRoute) => { setStack((st) => [...st, r]); }, []);
+  const pop = useCallback(() => { setStack((st) => st.slice(0, -1)); }, []);
+  useBackHandler(stack.length > 0, useCallback(() => { pop(); return true; }, [pop]));
+  const route = stack[stack.length - 1];
+  useEffect(() => { scrollContentTop(); }, [route]);
 
   const filtered = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -45,10 +56,21 @@ export default function Library() {
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [data.exercises, q, cat]);
 
+  if (route) return <MusicScreen route={route} push={push} pop={pop} />;
+
   return (
     <div className="screen">
       <div className="eyebrow">Fræði · Old Norse for lore</div>
       <h2 className="screen-title">Exercise library</h2>
+
+      <button className="list-item" style={{ marginBottom: 12 }} onClick={() => { push({ page: "music" }); }}>
+        <IconMusic />
+        <div style={{ flex: 1 }}>
+          <div className="title">Music library</div>
+          <div className="sub">Song sets · own tracks · composer</div>
+        </div>
+        <span className="chip">›</span>
+      </button>
 
       <input
         placeholder="Search exercises or muscles…"

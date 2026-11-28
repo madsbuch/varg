@@ -8,7 +8,7 @@
       "id": "counsel",
       "at": "counsel",
       "from": "madsbuch/spec-repo",
-      "commit": "3aacc3d59fe751185ac3a10dd26335cc1e5ea51e",
+      "commit": "43aac32b112cdd4499657d7f98a88dceb26ff4ef",
       "tree": "7feeac87483004e71586a043ac5873e349effc1b",
       "order": 1,
       "values": [
@@ -21,6 +21,20 @@
           "id": "counsel.purpose",
           "value": "Varg is a workout tracker for one athlete: guided workouts, logged strength sessions, indoor rides, records, and the programs the trainer writes with him.",
           "reason": "Varg's own purpose."
+        }
+      ]
+    },
+    {
+      "id": "dial",
+      "at": "dial",
+      "from": "madsbuch/spec-repo",
+      "commit": "43aac32b112cdd4499657d7f98a88dceb26ff4ef",
+      "tree": "955a9c37d0dda4f94bdfec6510f4ad5c07c3d71d",
+      "order": 2,
+      "waived": [
+        {
+          "ref": "#dial.ENT-1",
+          "reason": "Varg's places have Old Norse names (Den, Hunt, Saga, Mímir, Fræði), and its settings are Skipan; SKP-1 states the rest of ENT-1."
         }
       ]
     }

@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { openSettings } from "../lib/nav";
+import { SECTIONS, type SectionId } from "../lib/settings-sections";
 import type {
   Exercise,
   Level,
@@ -140,6 +142,8 @@ function StartScreen({ openId }: { openId: string | null }) {
   const [pendingHr, setPendingHr] = useState<{ title: string; start: (withHr: boolean) => void } | null>(null);
   const [withHr, setWithHr] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
+  // The setting that fixes it, when one does: the sheet opens it (Spec: dial.SEC-9).
+  const [startFix, setStartFix] = useState<SectionId | null>(null);
   // Alphabetical, Danish collation so æ/ø/å sort where a Dane expects, and
   // numeric so "Mobility 5" comes before "Mobility 20".
   // Mímir's saved programs sit beside the built-ins and run the same way.
@@ -241,7 +245,8 @@ function StartScreen({ openId }: { openId: string | null }) {
       // fix, never ride an unmeasurable block.
       if (plan.segments.some((x) => x.hrZone !== undefined)) {
         if (!loadHrZones()) {
-          setStartError("Needs HR zones · Skipan → Heart rate");
+          setStartError("Needs HR zones");
+          setStartFix("heart-rate");
           return;
         }
       }
@@ -359,11 +364,17 @@ function StartScreen({ openId }: { openId: string | null }) {
         />
       )}
       {startError && (
-        <Sheet title="Can't start" onClose={() => { setStartError(null); }}>
+        <Sheet title="Can't start" onClose={() => { setStartError(null); setStartFix(null); }}>
           <p className="muted" style={{ marginTop: 0 }}>{startError}</p>
-          <button className="btn" onClick={() => { setStartError(null); }}>
-            OK
-          </button>
+          {startFix !== null ? (
+            <button className="btn" onClick={() => { setStartError(null); setStartFix(null); openSettings(startFix); }}>
+              Skipan → {SECTIONS.find((x) => x.id === startFix)?.name}
+            </button>
+          ) : (
+            <button className="btn" onClick={() => { setStartError(null); }}>
+              OK
+            </button>
+          )}
         </Sheet>
       )}
       {runningWod && (

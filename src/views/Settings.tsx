@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
+  DEFAULT_MODEL as DEFAULT_SUNO_MODEL,
   SUNO_MODELS,
   ensureAllTracks,
   loadMusicSettings,
@@ -7,10 +8,9 @@ import {
   saveMusicSettings,
   type EnsureStatus,
 } from "../lib/music";
-import { SETS } from "../lib/songs";
-import { MusicScreen, type MusicRoute } from "./Music";
-import { choiceLabel } from "../components/MusicPicker";
-import { loadDefaultChoice } from "../lib/music-choice";
+import { DefaultMusicSetting, PageHead } from "./Music";
+import { kieCredits } from "../lib/kie";
+import { SECTIONS, WIDE_SETTINGS, type SectionId } from "../lib/settings-sections";
 import { useBackHandler } from "../lib/back";
 import { scrollContentTop } from "../lib/scroll";
 import type { VoiceRole } from "../lib/wod";
@@ -23,6 +23,7 @@ import type { HrZones } from "../lib/hr";
 import { gpsAvailable, loadGpsEnabled, requestGpsPermission, saveGpsEnabled } from "../lib/gps";
 import {
   VOICE_MODELS,
+  DEFAULT_VOICE_MODEL,
   isGemini,
   previewLine,
   voicesFor,
@@ -43,104 +44,183 @@ import { IconCheck } from "../components/icons";
 import { checkKey, listModels, loadMimirSettings, saveMimirSettings, searchModels } from "../lib/openrouter";
 import type { ModelInfo } from "../lib/openrouter";
 import { errorText } from "../lib/http";
+import { openSettings } from "../lib/nav";
 
-export default function Settings() {
-  const [settings, setSettings] = useState(loadMusicSettings);
-  const [status, setStatus] = useState<EnsureStatus | null>(null);
-  // The music screens, as a stack on top of this page: Back pops one.
-  const [stack, setStack] = useState<MusicRoute[]>([]);
-  const push = useCallback((r: MusicRoute) => { setStack((s) => [...s, r]); }, []);
-  const pop = useCallback(() => { setStack((s) => s.slice(0, -1)); }, []);
-  useBackHandler(stack.length > 0, useCallback(() => { pop(); return true; }, [pop]));
-  const route = stack[stack.length - 1];
-  useEffect(() => { scrollContentTop(); }, [route]);
+/**
+ * Skipan: Varg's settings, the shared part Dial (.spec/dial) with Varg's
+ * names (.spec/skipan.json). A list of sections, one level deep, each a page
+ * with an address of its own (settings-sections.ts). On a narrow window the
+ * settings open on the list and a section opens in its place, Back leading
+ * to the list; on a wide one the list stays beside the open section.
+ */
+// Spec: dial.SEC-1, dial.SEC-2, dial.SEC-3, dial.SEC-6, dial.SEC-7, dial.SEC-8, SKP-3
+// Every control here is a native button, input or select, so all of it works from the keyboard (Spec: dial.CHG-7).
+export default function Settings({ section, open }: { section: SectionId | null; open: (s: SectionId | null) => void }) {
+  const wide = useWide();
+  const shown: SectionId | null = section ?? (wide ? "general" : null);
+  useBackHandler(!wide && section !== null, useCallback(() => { open(null); return true; }, [open]));
+  useEffect(() => { scrollContentTop(); }, [shown]);
+  const current = SECTIONS.find((s) => s.id === shown);
 
-  useEffect(() => onEnsureStatus(setStatus), []);
+  const list = (
+    <nav className="settings-list" aria-label="Settings sections">
+      {SECTIONS.map((s) => (
+        <button
+          key={s.id}
+          className={`list-item ${wide && shown === s.id ? "on" : ""}`}
+          aria-current={wide && shown === s.id ? "page" : undefined}
+          onClick={() => { open(s.id); }}
+        >
+          <div>
+            <div className="title">{s.name}</div>
+            <div className="sub">{s.sub}</div>
+          </div>
+          {!wide && <span className="chip">›</span>}
+        </button>
+      ))}
+      {/* Spec: dial.SEC-10 */}
+      <div className="faint settings-foot">Varg {__VARG_VERSION__} · build {__VARG_BUILD__}</div>
+    </nav>
+  );
+  const page = shown === null ? null : <SectionPage id={shown} />;
 
-  const save = () => {
-    saveMusicSettings(settings);
-    void ensureAllTracks();
-    // The voice lines use the same key; their errors show in the Voice card.
-    ensureVoiceClips().catch(() => undefined);
-  };
-
-  if (route) return <MusicScreen route={route} push={push} pop={pop} />;
-
+  if (wide) {
+    return (
+      <div className="screen settings-screen settings-wide">
+        <div className="eyebrow">Skipan · Old Norse for order</div>
+        <h2 className="screen-title">Settings</h2>
+        <div className="settings-split">
+          {list}
+          <section aria-label={current?.name}>
+            <div className="section-label" style={{ marginTop: 0 }}>{current?.name}</div>
+            {page}
+          </section>
+        </div>
+      </div>
+    );
+  }
+  if (shown === null || current === undefined) {
+    return (
+      <div className="screen settings-screen">
+        <div className="eyebrow">Skipan · Old Norse for order</div>
+        <h2 className="screen-title">Settings</h2>
+        {list}
+      </div>
+    );
+  }
   return (
     <div className="screen settings-screen">
-      <div className="eyebrow">Skipan · Old Norse for order</div>
-      <h2 className="screen-title">Settings</h2>
+      <PageHead eyebrow="Skipan" title={current.name} onBack={() => { open(null); }} />
+      {page}
+    </div>
+  );
+}
 
-      <ThemeSetting />
+/** One section's settings. */
+function SectionPage({ id }: { id: SectionId }) {
+  switch (id) {
+    case "general": return <ThemeSetting />;
+    case "music": return <><DefaultMusicSetting /><KieSetting /></>;
+    case "voice": return <VoiceSetting />;
+    case "mimir": return <MimirSetting />;
+    case "garmin": return <GarminSetting />;
+    case "heart-rate": return <HeartRateSetting />;
+    case "cycling": return <CyclingSetting />;
+    case "gps": return <GpsSetting />;
+  }
+}
 
-      <div className="section-label">Music</div>
-      <button className="list-item" onClick={() => { push({ page: "music" }); }}>
-        <div>
-          <div className="title">Music</div>
-          <div className="sub">
-            Default · {choiceLabel(loadDefaultChoice())} · {SETS.map((s) => s.name).join(" · ")} · own tracks
-            {status?.running ? ` · composing ${status.ready}/${status.total}` : ""}
-          </div>
-        </div>
-        {status?.error ? <span className="chip danger">Error</span> : <span className="chip">›</span>}
-      </button>
+const wideQuery = `(min-width: ${WIDE_SETTINGS}px)`;
+function subscribeWide(onChange: () => void): () => void {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return () => undefined;
+  const mq = window.matchMedia(wideQuery);
+  mq.addEventListener("change", onChange);
+  return () => { mq.removeEventListener("change", onChange); };
+}
+function isWide(): boolean {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(wideQuery).matches;
+}
+function useWide(): boolean {
+  return useSyncExternalStore(subscribeWide, isWide);
+}
 
-      <GpsSetting />
+/**
+ * kie.ai: one key for the Suno tracks and the spoken cues. The key is saved
+ * explicitly and checked with kie.ai (its credits); the model applies at once.
+ */
+// Spec: dial.CHG-2, dial.CHG-3, dial.CHG-6
+function KieSetting() {
+  const [saved, setSaved] = useState(loadMusicSettings);
+  const [key, setKey] = useState(saved.apiKey);
+  const [check, setCheck] = useState<{ state: "checking" } | { state: "ok"; credits: number } | { state: "bad"; why: string } | null>(null);
+  const [status, setStatus] = useState<EnsureStatus | null>(null);
+  useEffect(() => onEnsureStatus(setStatus), []);
+  const keyDirty = key.trim() !== saved.apiKey.trim();
 
-      <GarminSetting />
+  const verify = (apiKey: string) => {
+    setCheck({ state: "checking" });
+    kieCredits(apiKey.trim())
+      .then((credits) => { setCheck({ state: "ok", credits }); })
+      .catch((e: unknown) => { setCheck({ state: "bad", why: errorText(e) }); });
+  };
+  const saveKey = () => {
+    saveMusicSettings({ ...loadMusicSettings(), apiKey: key.trim() });
+    setSaved(loadMusicSettings());
+    if (key.trim() === "") {
+      setCheck(null);
+      return;
+    }
+    verify(key);
+    void ensureAllTracks();
+    ensureVoiceClips().catch(() => undefined);
+  };
+  const setModel = (model: string) => {
+    saveMusicSettings({ ...loadMusicSettings(), model });
+    setSaved(loadMusicSettings());
+  };
 
-      <CyclingSetting />
-
-      <HeartRateSetting />
-
-      <MimirSetting />
-
+  return (
+    <>
       <div className="section-label">kie.ai: music &amp; voice</div>
       <div className="card">
         <div className="muted" style={{ fontSize: 13, marginBottom: 10 }}>
-          One key from kie.ai pays for both the Suno battle tracks and the
-          spoken cues in the guided workouts. Everything is generated once and
-          kept on this device; workouts never need the network.
+          One key pays for the Suno tracks and the spoken cues. Generated once, kept on this device.
         </div>
         <Field label="kie.ai API key">
           <input
             spellCheck={false}
-            value={settings.apiKey}
+            autoComplete="off"
+            value={key}
             placeholder="Your kie.ai API key"
-            onChange={(e) => {
-              setSettings({ ...settings, apiKey: e.target.value });
-            }}
+            onChange={(e) => { setKey(e.target.value); setCheck(null); }}
           />
         </Field>
+        <div className="btn-row">
+          <button className="btn primary" disabled={!keyDirty} onClick={saveKey}>Save key</button>
+          <button className="btn ghost" disabled={saved.apiKey === "" || keyDirty || check?.state === "checking"} onClick={() => { verify(saved.apiKey); }}>
+            Check key
+          </button>
+        </div>
+        {check?.state === "checking" && <div className="muted" style={{ fontSize: 13, marginTop: 8 }}>Checking…</div>}
+        {check?.state === "ok" && <div style={{ color: "var(--accent)", fontSize: 13, marginTop: 8 }}>Key accepted · {check.credits} credits</div>}
+        {check?.state === "bad" && <div style={{ color: "var(--danger)", fontSize: 13, marginTop: 8 }}>{check.why}</div>}
         <Field label="Suno model">
-          <select
-            value={settings.model}
-            onChange={(e) => {
-              setSettings({ ...settings, model: e.target.value });
-            }}
-          >
-            {SUNO_MODELS.map((m) => (
-              <option key={m} value={m}>
-                {m}
-              </option>
-            ))}
+          <select value={saved.model} onChange={(e) => { setModel(e.target.value); }}>
+            {SUNO_MODELS.map((m) => <option key={m} value={m}>{m}</option>)}
           </select>
         </Field>
-        <div className="muted" style={{ fontSize: 13, margin: "4px 0 10px" }}>
-          Tracks compose on kie.ai's servers: once the requests are sent you
-          can lock your phone or leave the app, and finished tracks are picked
-          up next time Varg is open. One generation per workout.
+        {saved.model !== DEFAULT_SUNO_MODEL && (
+          <button className="link faint" style={{ fontSize: 12 }} onClick={() => { setModel(DEFAULT_SUNO_MODEL); }}>Back to default ({DEFAULT_SUNO_MODEL})</button>
+        )}
+        <div className="muted" style={{ fontSize: 13, margin: "8px 0 10px" }}>
+          Tracks compose on kie.ai's servers: lock the phone or leave the app, finished tracks are picked up next time.
         </div>
-        <button className="btn primary" onClick={save}>
-          Save & generate what's missing
+        <button className="btn" disabled={saved.apiKey === "" || status?.running === true} onClick={() => { void ensureAllTracks(); }}>
+          {status?.running ? `Composing ${status.ready}/${status.total}` : "Compose what's missing"}
         </button>
+        {status?.error && <div style={{ color: "var(--danger)", fontSize: 13, marginTop: 8 }}>{status.error}</div>}
       </div>
-
-      <VoiceSetting
-        hasKey={settings.apiKey.trim() !== ""}
-        saveKey={() => { saveMusicSettings(settings); }}
-      />
-    </div>
+    </>
   );
 }
 
@@ -152,6 +232,7 @@ export default function Settings() {
  */
 type KeyCheck = { state: "checking" } | { state: "ok"; label: string | undefined } | { state: "bad"; why: string };
 
+// Spec: dial.CHG-3
 function MimirSetting() {
   const [saved, setSaved] = useState(loadMimirSettings);
   const [key, setKey] = useState(saved.apiKey);
@@ -192,7 +273,6 @@ function MimirSetting() {
 
   return (
     <>
-      <div className="section-label">Mímir · trainer</div>
       <div className="card">
         <div className="muted" style={{ fontSize: 13, marginBottom: 10 }}>
           Your OpenRouter key, your choice of model.
@@ -267,6 +347,7 @@ function MimirSetting() {
  * Garmin Connect through the Personal API key. Everything it pulls is
  * read-only and cached; failures stay on screen in red until a sync works.
  */
+// Spec: dial.CHG-3
 function GarminSetting() {
   const garmin = useGarmin();
   const [key, setKey] = useState(loadGarminKey);
@@ -275,7 +356,6 @@ function GarminSetting() {
 
   return (
     <>
-      <div className="section-label">Garmin</div>
       <div className="card">
         <div className="muted" style={{ fontSize: 13, marginBottom: 10 }}>
           Create a personal API key in Garmin Connect (Settings, Personal API
@@ -336,11 +416,12 @@ function GarminSetting() {
 }
 
 /** Light, dark, or follow the phone. Applies at once. */
+// Spec: dial.CHG-1, dial.CHG-2, dial.CHG-6
 function ThemeSetting() {
   const [theme, setTheme] = useState<ThemeChoice>(loadTheme);
   return (
     <>
-      <div className="section-label" style={{ marginTop: 0 }}>Appearance</div>
+      <div className="section-label" style={{ marginTop: 0 }}>Theme</div>
       <div className="card">
         <Segmented
           value={theme}
@@ -357,6 +438,11 @@ function ThemeSetting() {
         <div className="muted" style={{ fontSize: 13, marginTop: 10 }}>
           Phone follows the system setting: light by day, dark when the phone is.
         </div>
+        {theme !== "system" && (
+          <button className="link faint" style={{ fontSize: 12, marginTop: 6 }} onClick={() => { setTheme("system"); saveTheme("system"); }}>
+            Back to default (Phone)
+          </button>
+        )}
       </div>
     </>
   );
@@ -367,7 +453,8 @@ function ThemeSetting() {
  * Lines are generated once and cached on the device; until they are, the
  * phone's own voice stands in.
  */
-function VoiceSetting({ hasKey, saveKey }: { hasKey: boolean; saveKey: () => void }) {
+function VoiceSetting() {
+  const hasKey = loadMusicSettings().apiKey !== "";
   const [settings, setSettings] = useState(loadVoiceSettings);
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -387,8 +474,6 @@ function VoiceSetting({ hasKey, saveKey }: { hasKey: boolean; saveKey: () => voi
   };
 
   const generate = () => {
-    // The key typed above counts even if its card was not saved first.
-    saveKey();
     saveVoiceSettings(settings);
     setBusy("Generating lines on kie.ai…");
     setProblem(null);
@@ -412,7 +497,6 @@ function VoiceSetting({ hasKey, saveKey }: { hasKey: boolean; saveKey: () => voi
       return;
     }
     // Gemini has none: generate a real line (a fraction of a credit).
-    saveKey();
     setBusy("Speaking a sample on kie.ai…");
     previewLine(settings, role, role === "yoga" ? "Next: Warrior two, left side" : "Next: Push-up")
       .then((blob) => play(URL.createObjectURL(blob), true))
@@ -446,7 +530,7 @@ function VoiceSetting({ hasKey, saveKey }: { hasKey: boolean; saveKey: () => voi
 
   return (
     <>
-      <div className="section-label">Voice · {ready}/{total} lines ready</div>
+      <div className="section-label" style={{ marginTop: 0 }}>Voice lines · {ready}/{total} ready</div>
       <div className="card">
         <div className="muted" style={{ fontSize: 13, marginBottom: 10 }}>
           The guided workouts name what comes next: each pose in the yoga
@@ -470,15 +554,28 @@ function VoiceSetting({ hasKey, saveKey }: { hasKey: boolean; saveKey: () => voi
             {VOICE_MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
           </select>
         </Field>
+        {settings.model !== DEFAULT_VOICE_MODEL && (
+          <button
+            className="link faint"
+            style={{ fontSize: 12, marginBottom: 8 }}
+            onClick={() => {
+              const yoga = voicesFor(DEFAULT_VOICE_MODEL, "yoga").fallback;
+              const workout = voicesFor(DEFAULT_VOICE_MODEL, "workout").fallback;
+              change({ model: DEFAULT_VOICE_MODEL, voiceId: yoga, workoutVoiceId: workout });
+            }}
+          >
+            Back to default voices
+          </button>
+        )}
         {picker("yoga", "Yoga voice")}
         {picker("workout", "Workout voice")}
         <button className="btn primary" disabled={!hasKey || busy !== null} onClick={generate}>
           Generate voice lines
         </button>
         {!hasKey && (
-          <div className="muted" style={{ fontSize: 13, marginTop: 8 }}>
-            Add and save your kie.ai key above first.
-          </div>
+          <button className="link" style={{ fontSize: 13, marginTop: 8 }} onClick={() => { openSettings("music"); }}>
+            Needs your kie.ai key · Skipan → Music
+          </button>
         )}
         {busy && <div className="muted" style={{ fontSize: 13, marginTop: 8 }}>{busy}</div>}
         {problem && <div style={{ color: "var(--danger)", fontSize: 13, marginTop: 8 }}>{problem}</div>}
@@ -492,6 +589,7 @@ function VoiceSetting({ hasKey, saveKey }: { hasKey: boolean; saveKey: () => voi
  * paired bike. Pairing scans for bikes advertising FTMS or Cycling Power;
  * the chosen one connects automatically when a ride starts.
  */
+// Spec: dial.CHG-1, dial.CHG-4
 function CyclingSetting() {
   const garmin = useGarmin();
   const hasGarmin = loadGarminKey() !== "";
@@ -504,7 +602,6 @@ function CyclingSetting() {
 
   return (
     <>
-      <div className="section-label">Cycling</div>
       <div className="card">
         {fromGarmin ? (
           <Field label="FTP (watts)">
@@ -565,7 +662,7 @@ function CyclingSetting() {
         <div className="muted" style={{ fontSize: 13, marginBottom: 10 }}>
           Every ride target is a share of this.
           {!hasGarmin
-            ? " Connect Garmin above to have it follow your watch, or change it here when your FTP changes."
+            ? " Connect Garmin (Skipan → Garmin) to have it follow your watch, or change it here when your FTP changes."
             : garmin.followFtp
               ? " It follows the FTP on your newest ride on Garmin."
               : " Set by hand: Garmin's FTP is not used."}
@@ -611,7 +708,6 @@ function HeartRateSetting() {
   const [changing, setChanging] = useState(false);
   return (
     <>
-      <div className="section-label">Heart rate</div>
       <div className="card">
         <Field label="Source">
           <div className="btn-row">
@@ -650,6 +746,7 @@ function HeartRateSetting() {
  * (User Settings → Heart Rate Zones), so Varg's zone 2 is the watch's zone 2
  * and time in zone agrees with Connect afterwards.
  */
+// Spec: dial.CHG-4
 function HrZonesCard() {
   const saved = loadHrZones();
   const [text, setText] = useState<string[]>(() =>
@@ -708,6 +805,7 @@ function HrZonesCard() {
  * permission there and then, so a refusal surfaces here — not mid-workout
  * as a run that silently never completes.
  */
+// Spec: dial.CHG-2, dial.CHG-4
 function GpsSetting() {
   const [on, setOn] = useState(loadGpsEnabled);
   const [busy, setBusy] = useState(false);
@@ -742,7 +840,6 @@ function GpsSetting() {
 
   return (
     <>
-      <div className="section-label">GPS</div>
       <div className="card">
         <div className="row" style={{ alignItems: "center" }}>
           <div style={{ flex: 1 }}>

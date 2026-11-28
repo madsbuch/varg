@@ -2150,6 +2150,14 @@ textarea {
     font-size: 11px;
   }
 
+  /* Down the side, the settings sit at the bottom (Spec: dial.ENT-3). */
+  .tabbar .inner {
+    flex: 1;
+  }
+  .tabbar .tab:last-child {
+    margin-top: auto;
+  }
+
   .stat {
     padding: 22px 14px;
   }
@@ -2274,6 +2282,29 @@ textarea {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* Skipan's sections (views/Settings.tsx) */
+.settings-list .list-item.on {
+  background: var(--panel-2);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.settings-foot {
+  margin-top: 14px;
+  font-size: 12px;
+  text-align: center;
+}
+.settings-screen.settings-wide {
+  max-width: 1100px;
+}
+.settings-split {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.settings-split > .settings-list {
+  position: sticky;
+  top: 0;
 }
 /* Skipan → Mímir: OpenRouter's model list */
 .model-list {

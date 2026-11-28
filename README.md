@@ -12,7 +12,7 @@ identity throughout: home is the **Den**, training is the **Hunt**, and the
 rest of the tab bar speaks Old Norse: **Saga** (history: every finished
 session, tap one for its sets and records, with **Afrek**, the personal
 records, as its second half), **Mímir** (the trainer), **Fræði** (the
-exercise manual) and **Skipan** (settings).
+exercise manual and the music library) and **Skipan** (settings).
 
 Built with **Tauri 2 · Bun · TypeScript · React**, targeting **Android**.
 

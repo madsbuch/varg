@@ -4,6 +4,7 @@
  * reports the composer's real state — including failures, loudly.
  * All Suno configuration lives on the Settings page.
  */
+import { openSettings } from "../lib/nav";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { MusicProfile } from "../types";
 import {
@@ -113,10 +114,9 @@ export function BattleTrack({
   const missingBody = (() => {
     if (!hasKey) {
       return (
-        <div className="muted" style={{ fontSize: 13, marginTop: 10 }}>
-          No music yet. Add your kie.ai API key in Skipan (settings
-          tab).
-        </div>
+        <button className="link" style={{ fontSize: 13, marginTop: 10 }} onClick={() => { openSettings("music"); }}>
+          No music yet · add your kie.ai key in Skipan → Music
+        </button>
       );
     }
     if (ensure?.running) {

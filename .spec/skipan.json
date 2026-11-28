@@ -1,0 +1,41 @@
+{
+  "$schema": "https://raw.githubusercontent.com/madsbuch/better-github/main/schema/spec.schema.json",
+  "title": "Skipan",
+  "summary": "Varg's settings: the shared part Dial, with Varg's names and its music library outside.",
+  "order": 4,
+  "description": "Skipan, Old Norse for order, is where Varg's settings are. The song library is content the owner makes and listens to, not a setting, so it lives in Fræði.",
+  "requirements": [
+    {
+      "id": "SKP-1",
+      "text": "The app has one entry to its settings, in its main menu, named \"Skipan\".",
+      "related": [
+        "#dial.ENT-1",
+        "#dial.ENT-4"
+      ]
+    },
+    {
+      "id": "SKP-2",
+      "text": "The song library (the song sets with their songs, new songs, and the workouts' own tracks) is in Fræði; the settings keep only the default music for every workout and the kie.ai key.",
+      "related": [
+        "#dial.SEC-3"
+      ]
+    },
+    {
+      "id": "SKP-3",
+      "text": "The list of sections stays beside the open section in a window at least `skipan.wide` wide.",
+      "related": [
+        "#dial.SEC-6",
+        "#dial.SEC-7",
+        "#dial.SEC-8"
+      ]
+    }
+  ],
+  "values": [
+    {
+      "id": "skipan.wide",
+      "type": "dimension",
+      "value": "900px",
+      "description": "The narrowest window that shows the list of sections beside the open section."
+    }
+  ]
+}

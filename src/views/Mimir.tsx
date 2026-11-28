@@ -19,6 +19,7 @@ import {
   type Screen,
 } from "../lib/mimir";
 import { loadMimirSettings, missingSetting } from "../lib/openrouter";
+import { openSettings } from "../lib/nav";
 import { templatesWith, withoutProgram } from "../lib/programs";
 import { uid } from "../lib/store";
 import { templateLength, LEVEL_LABEL } from "../lib/catalog";
@@ -149,7 +150,7 @@ export default function Mimir({ goto, openWorkout }: { goto: (t: Tab, view?: Sag
       {missing !== null && (
         <div className="card" style={{ marginTop: 10 }}>
           <div style={{ color: "var(--danger)" }}>{missing}</div>
-          <button className="btn" style={{ marginTop: 10 }} onClick={() => { goto("settings"); }}>
+          <button className="btn" style={{ marginTop: 10 }} onClick={() => { openSettings("mimir"); }}>
             Skipan → Mímir
           </button>
         </div>

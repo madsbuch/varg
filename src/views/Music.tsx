@@ -1,16 +1,19 @@
 /**
- * Music, in Skipan: proper screens, not sheets stacked on the settings page.
+ * The music library, in Fræði: proper screens, not sheets.
  *
- *   Music ── default for every workout, the sets, the workouts' own
- *   │        tracks, and the composer's state and log
+ *   Music ── the sets, the workouts' own tracks, and the composer's state
+ *   │        and log
  *   ├─ Set ── its songs by intensity: play, check the beat, regenerate
  *   │  └─ New song
  *   └─ Workout tracks ── every workout's own track and whether it is ready
  *      └─ Track ── play it, tune its profile, compose it again
  *
- * Settings owns the stack (so the tab bar and Back work as everywhere
- * else); this module draws whichever screen is on top. The kie.ai key
- * stays on the settings page itself: the voice uses it too.
+ * The library is content, not settings, so it is not in Skipan, whose
+ * sections are one level deep (Spec: SKP-2, dial.SEC-3). Skipan keeps the
+ * default music for every workout (`DefaultMusicSetting`, here because it
+ * shares the choices with the picker) and the kie.ai key. The Library owns
+ * the stack (so the tab bar and Back work as everywhere else); this module
+ * draws whichever screen is on top.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Intensity, MusicProfile } from "../types";
@@ -51,6 +54,7 @@ import { useSongStates } from "../components/song-status";
 import { ConfirmSheet, Field } from "../components/ui";
 import { IconMusic } from "../components/icons";
 import { errorText } from "../lib/http";
+import { openSettings } from "../lib/nav";
 
 export type MusicRoute =
   | { page: "music" }
@@ -75,7 +79,7 @@ export function MusicScreen({ route, push, pop }: {
 }
 
 /** A screen's head: back, where it sits, and its name. */
-function PageHead({ eyebrow, title, onBack }: { eyebrow: string; title: string; onBack: () => void }) {
+export function PageHead({ eyebrow, title, onBack }: { eyebrow: string; title: string; onBack: () => void }) {
   return (
     <div className="page-head">
       <button className="check page-back" onClick={onBack} aria-label="Back">‹</button>
@@ -128,17 +132,14 @@ const DEFAULT_CHOICES: MixChoice[] = [
 const same = (a: MixChoice, b: MixChoice) =>
   a.mode === b.mode && (a.mode !== "set" || (b.mode === "set" && a.set === b.set));
 
-function MusicHome({ push, pop }: { push: (r: MusicRoute) => void; pop: () => void }) {
+/** Skipan → Music: what every workout plays unless its page picks something else. Applies at once. */
+// Spec: dial.CHG-2, dial.CHG-6
+export function DefaultMusicSetting() {
   const [fallback, setFallback] = useState(loadDefaultChoice);
-  const songs = useSongs();
-  const states = useSongStates(songs.map((s) => s.id));
-  const { status, workouts, cached } = useTrackCache();
-  const hasKey = loadMusicSettings().apiKey !== "";
-
+  const pick = (c: MixChoice) => { setFallback(c); saveDefaultChoice(c); };
+  const preset: MixChoice = { mode: "track" };
   return (
-    <div className="screen settings-screen">
-      <PageHead eyebrow="Skipan" title="Music" onBack={pop} />
-
+    <>
       <div className="section-label" style={{ marginTop: 0 }}>Default for every workout</div>
       <div className="card">
         <div className="filter-row" role="group" aria-label="Default music" style={{ flexWrap: "wrap", paddingTop: 0 }}>
@@ -147,7 +148,7 @@ function MusicHome({ push, pop }: { push: (r: MusicRoute) => void; pop: () => vo
               key={choiceLabel(c)}
               className={`filter-chip ${same(c, fallback) ? "on" : ""}`}
               aria-pressed={same(c, fallback)}
-              onClick={() => { setFallback(c); saveDefaultChoice(c); }}
+              onClick={() => { pick(c); }}
             >
               {choiceLabel(c)}
             </button>
@@ -157,9 +158,25 @@ function MusicHome({ push, pop }: { push: (r: MusicRoute) => void; pop: () => vo
           {fallback.mode === "track" ? "Each workout its own track" : "Warm-up Low · the rest High · yoga Low"}
           {" · change it per workout on its page"}
         </div>
+        {!same(fallback, preset) && (
+          <button className="link faint" style={{ fontSize: 12, marginTop: 6 }} onClick={() => { pick(preset); }}>Back to default</button>
+        )}
       </div>
+    </>
+  );
+}
 
-      <div className="section-label">Song sets</div>
+function MusicHome({ push, pop }: { push: (r: MusicRoute) => void; pop: () => void }) {
+  const songs = useSongs();
+  const states = useSongStates(songs.map((s) => s.id));
+  const { status, workouts, cached } = useTrackCache();
+  const hasKey = loadMusicSettings().apiKey !== "";
+
+  return (
+    <div className="screen settings-screen">
+      <PageHead eyebrow="Fræði" title="Music library" onBack={pop} />
+
+      <div className="section-label" style={{ marginTop: 0 }}>Song sets</div>
       {SETS.map((set) => {
         const inSet = songs.filter((s) => s.set === set.id);
         const ready = inSet.filter((s) => states[s.id] === "ready").length;
@@ -184,7 +201,11 @@ function MusicHome({ push, pop }: { push: (r: MusicRoute) => void; pop: () => vo
         <span className="chip">›</span>
       </button>
 
-      {!hasKey && <div className="muted" style={{ fontSize: 13, marginTop: 10 }}>Composing needs your kie.ai key · Skipan</div>}
+      {!hasKey && (
+        <button className="link" style={{ fontSize: 13, marginTop: 10 }} onClick={() => { openSettings("music"); }}>
+          Composing needs your kie.ai key · Skipan → Music
+        </button>
+      )}
       <ComposerStatus status={status} />
       <ComposerLog />
     </div>

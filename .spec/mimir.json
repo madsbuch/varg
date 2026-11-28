@@ -2,7 +2,7 @@
   "$schema": "https://raw.githubusercontent.com/madsbuch/better-github/main/schema/spec.schema.json",
   "title": "Mímir",
   "summary": "The trainer in the app: it writes programs with the owner and recommends what to train.",
-  "order": 2,
+  "order": 3,
   "description": "Mímir is the agent of the shared part Counsel in Varg: the profession is the trainer, the data is the training log, records, watch readiness and the workout library.",
   "requirements": [
     {

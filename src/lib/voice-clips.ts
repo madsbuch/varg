@@ -52,7 +52,7 @@ export const VOICE_MODELS = [
  */
 const SETTINGS_KEY = "varg.voice.kie.v2";
 const LEGACY_SETTINGS_KEY = "varg.voice.kie.v1";
-const DEFAULT_VOICE_MODEL = GEMINI_38;
+export const DEFAULT_VOICE_MODEL = GEMINI_38;
 
 /** Gemini 3.1's voices, with Google's one-word character and the voice's register. */
 export const GEMINI_VOICES: KieVoice[] = [

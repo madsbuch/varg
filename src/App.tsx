@@ -13,6 +13,8 @@ import Train from "./views/Train";
 import Library from "./views/Library";
 import Settings from "./views/Settings";
 import Mimir from "./views/Mimir";
+import { setSettingsOpener } from "./lib/nav";
+import type { SectionId } from "./lib/settings-sections";
 import History, { type SagaView } from "./views/History";
 import {
   IconBook,
@@ -40,6 +42,7 @@ const TABS: { id: Tab; label: string; Icon: typeof IconHome }[] = [
   // Spec: MIM-1
   { id: "mimir", label: "Mímir", Icon: IconWell },
   { id: "library", label: "Fræði", Icon: IconBook },
+  // The one entry to the settings: the last tab, Skipan (Spec: SKP-1, dial.ENT-4, dial.ENT-6).
   { id: "settings", label: "Skipan", Icon: IconGear },
 ];
 
@@ -153,15 +156,54 @@ export default function App() {
   const [sagaView, setSagaView] = useState<SagaView>("sessions");
   // A workout Mímir pointed at: the Hunt opens on its details.
   const [huntOpen, setHuntOpen] = useState<string | null>(null);
+  // Skipan's open section; null is its list (or, on a wide window, the first section).
+  const [settingsSection, setSettingsSection] = useState<SectionId | null>(null);
+  // Where the owner was when Skipan opened: Back from Skipan returns there (Spec: dial.ENT-7).
+  const [beforeSettings, setBeforeSettings] = useState<{ tab: Tab; sagaView: SagaView; huntOpen: string | null } | null>(null);
+  const place = useRef({ tab, sagaView, huntOpen });
+  useEffect(() => {
+    place.current = { tab, sagaView, huntOpen };
+  }, [tab, sagaView, huntOpen]);
+
+  const go = useCallback((t: Tab) => {
+    const from = place.current;
+    if (t === "settings" && from.tab !== "settings") setBeforeSettings(from);
+    if (t !== "settings") {
+      setBeforeSettings(null);
+      setSettingsSection(null);
+    }
+    setTab(t);
+  }, []);
   const goto = useCallback((t: Tab, view?: SagaView) => {
     if (view) setSagaView(view);
     setHuntOpen(null);
-    setTab(t);
-  }, []);
+    go(t);
+  }, [go]);
   const openWorkout = useCallback((id: string) => {
     setHuntOpen(id);
-    setTab("train");
-  }, []);
+    go("train");
+  }, [go]);
+  // Spec: dial.SEC-9
+  const openSettings = useCallback((section: SectionId | null) => {
+    setSettingsSection(section);
+    go("settings");
+  }, [go]);
+  useEffect(() => {
+    setSettingsOpener(openSettings);
+    return () => { setSettingsOpener(null); };
+  }, [openSettings]);
+
+  // ⌘, on a Mac and Ctrl+, elsewhere open the settings (Spec: dial.ENT-5).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "," && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey) {
+        e.preventDefault();
+        openSettings(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => { window.removeEventListener("keydown", onKey); };
+  }, [openSettings]);
 
   // Android Back. The root owns the exit policy because a registered
   // handler suppresses the native one; sheets and the WOD player mount
@@ -183,11 +225,23 @@ export default function App() {
   // useBackHandler would re-push it to the TOP of the stack, above the
   // sheets it must stay underneath.
   const tabRef = useRef<Tab>("home");
+  const beforeRef = useRef(beforeSettings);
   useEffect(() => {
     tabRef.current = tab;
-  }, [tab]);
+    beforeRef.current = beforeSettings;
+  }, [tab, beforeSettings]);
 
   const onBack = useCallback(() => {
+    // Leaving Skipan goes back to where it was opened from (Spec: dial.ENT-7).
+    const before = beforeRef.current;
+    if (tabRef.current === "settings" && before) {
+      setSagaView(before.sagaView);
+      setHuntOpen(before.huntOpen);
+      setSettingsSection(null);
+      setBeforeSettings(null);
+      setTab(before.tab);
+      return true;
+    }
     if (tabRef.current === "home") return false; // nothing left — exit.
     setTab("home");
     return true;
@@ -243,7 +297,8 @@ export default function App() {
         {tab === "mimir" && <Mimir goto={goto} openWorkout={openWorkout} />}
         {tab === "library" && <Library />}
         {tab === "history" && <History view={sagaView} setView={setSagaView} />}
-        {tab === "settings" && <Settings />}
+        {/* The settings are a place, where the others open, with the tab bar kept (Spec: dial.ENT-8). */}
+        {tab === "settings" && <Settings section={settingsSection} open={setSettingsSection} />}
       </main>
 
       <nav className="tabbar" aria-label="Main navigation">
@@ -257,7 +312,11 @@ export default function App() {
               key={id}
               className={`tab ${tab === id ? "active" : ""}`}
               aria-current={tab === id ? "page" : undefined}
-              onClick={() => { setHuntOpen(null); setTab(id); }}
+              onClick={() => {
+                setHuntOpen(null);
+                if (id === "settings") openSettings(null);
+                else go(id);
+              }}
             >
               <Icon />
               {label}

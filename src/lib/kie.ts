@@ -72,6 +72,11 @@ async function call<S extends z.ZodType>(apiKey: string, path: string, schema: S
   return data.value;
 }
 
+/** The key's remaining credits: the key is accepted, or a KieError says why not. */
+export async function kieCredits(apiKey: string): Promise<number> {
+  return call(apiKey, "/api/v1/chat/credit", z.number());
+}
+
 /** Submit a job. Returns kie's taskId. */
 export async function createTask(apiKey: string, model: string, input: Record<string, unknown>): Promise<string> {
   const data = await call(apiKey, "/api/v1/jobs/createTask", CreatedSchema, {

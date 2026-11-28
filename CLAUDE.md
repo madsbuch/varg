@@ -114,7 +114,7 @@ should shape what you build:
    owner picks the set per workout, shuffles sets, or ticks songs by
    hand (`music-choice.ts`, the workout page's Music picker): a
    soundtrack choice, not program authoring. He also makes his own songs
-   in the Music library (Skipan), giving only name, set, intensity, sound
+   in the Music library (Fræði), giving only name, set, intensity, sound
    and lyrics; tempo, key and the kick on every beat come from the set,
    because the mixer needs them. Built-in songs are authored in code with
    permanent ids. A neural beat tracker (Beat This!, bundled as ONNX, see
@@ -317,9 +317,22 @@ joints and makes limbs shrink in the intermediate frames.
   back, which sounded like the same song starting over. Back-to-back
   blocks on the same song are one booking (`mergeRepeats`), so a song
   never crossfades into itself.
-- **Music screens.** Skipan → Music is a stack of real screens (`views/Music.tsx`:
-  default, sets, a set's songs, new song, own tracks, one track), owned by
-  Settings so Back pops one screen. Don't bring back sheets for it.
+- **Music screens.** The music library is a stack of real screens in
+  Fræði (`views/Music.tsx`: sets, a set's songs, new song, own tracks, one
+  track), owned by the Library so Back pops one screen. Don't bring back
+  sheets for it, and don't move it back into Skipan: settings are one level
+  deep (Dial, below). Skipan → Music keeps only the default music and the
+  kie.ai key.
+- **Skipan is Dial.** The settings follow the shared part Dial
+  ([`.spec/dial`](.spec/dial), Varg's choices in
+  [`.spec/skipan.json`](.spec/skipan.json)): the last tab (at the bottom of
+  the side bar on a wide window), a list of sections one level deep
+  (`settings-sections.ts`, general first), each a page with an address.
+  Anything that finds something not set up links straight to its section
+  with `openSettings(section)` (`lib/nav.ts`), never "go to Skipan". Back
+  from Skipan returns to where it was opened. A switch or choice applies at
+  once, with no Save; a key is saved explicitly and checked with its
+  service, the answer beside it. ENT-1's name is waived: the tab is Skipan.
 - **Audio.** The countdown cues and the battle track share one
   `AudioContext`, unlocked from the Start tap (an adaptive ride in the
   Android app plays its music natively instead; see The bike). Music ducks under cues and its
