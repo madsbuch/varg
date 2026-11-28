@@ -404,6 +404,10 @@ pub enum ChatMessage {
         content: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         tool_calls: Option<Vec<ToolCall>>,
+        /// The OpenRouter model that wrote it (Spec: counsel.CHT-6). Not sent
+        /// back to OpenRouter; absent on answers written before it was kept.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        model: Option<String>,
     },
     Tool {
         tool_call_id: String,
@@ -428,6 +432,11 @@ pub enum ChatItem {
         template_id: String,
         why: String,
     },
+    /// Something Mímir read with a tool, as a label (Spec: counsel.CHT-4).
+    Query {
+        tool: String,
+        label: String,
+    },
     Program {
         /// Boxed: a template is far larger than the other cards.
         template: Box<Template>,
@@ -438,13 +447,27 @@ pub enum ChatItem {
     },
 }
 
-/// One chat row: its id, its place in the order, what it holds.
+/// One chat row: its id, the chat it belongs to, its place in the order,
+/// what it holds.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ChatEntry<T> {
     pub id: String,
+    pub chat_id: String,
     pub seq: i32,
     pub body: T,
+}
+
+/// One conversation with Mímir (ChatSchema).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Chat {
+    pub id: String,
+    /// Empty until Mímir names the chat; the app shows its first message.
+    pub title: String,
+    pub created_at: String,
+    /// An answer is being written. Still set at launch: it was cut off.
+    pub answering: bool,
 }
 
 /// Everything the app holds in memory, read in one go at launch.
@@ -455,6 +478,7 @@ pub struct Snapshot {
     pub sessions: Vec<Session>,
     pub prs: Vec<PersonalRecord>,
     pub programs: Vec<SavedProgram>,
+    pub mimir_chats: Vec<Chat>,
     pub mimir_items: Vec<ChatEntry<ChatItem>>,
     pub mimir_messages: Vec<ChatEntry<ChatMessage>>,
     /// Rows the store could not read, each with why. The rest still loads;

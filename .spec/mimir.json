@@ -1,0 +1,38 @@
+{
+  "$schema": "https://raw.githubusercontent.com/madsbuch/better-github/main/schema/spec.schema.json",
+  "title": "Mímir",
+  "summary": "The trainer in the app: it writes programs with the owner and recommends what to train.",
+  "order": 2,
+  "description": "Mímir is the agent of the shared part Counsel in Varg: the profession is the trainer, the data is the training log, records, watch readiness and the workout library.",
+  "requirements": [
+    {
+      "id": "MIM-1",
+      "text": "Mímir's chat is a tab of its own in the bottom bar, not a panel beside other screens.",
+      "related": [
+        "counsel"
+      ]
+    },
+    {
+      "id": "MIM-2",
+      "text": "Mímir reads the training data through read tools only; it has no SQL.",
+      "related": [
+        "#counsel.DAT-1"
+      ]
+    },
+    {
+      "id": "MIM-3",
+      "text": "A program Mímir proposes or saves passes the same template rules as the built-in workouts, and names only built-in exercises that are not deprecated.",
+      "related": [
+        "#counsel.ACT-2"
+      ]
+    },
+    {
+      "id": "MIM-4",
+      "text": "A program the owner asked for is saved at once; one Mímir thinks of itself shows as a card with Save.",
+      "related": [
+        "#counsel.ACT-3",
+        "#counsel.ACT-4"
+      ]
+    }
+  ]
+}

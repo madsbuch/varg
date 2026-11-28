@@ -6,6 +6,7 @@
  */
 import type {
   AppData,
+  Chat,
   ChatEntry,
   ChatItem,
   ChatMessage,
@@ -76,6 +77,26 @@ export class LocalStoragePersistence implements Persistence {
 
   deleteProgram(id: string): Promise<void> {
     this.cache = { ...this.cache, programs: this.cache.programs.filter((p) => p.id !== id) };
+    this.flush();
+    return Promise.resolve();
+  }
+
+  saveChat(chat: Chat): Promise<void> {
+    this.cache = { ...this.cache, mimir: { ...this.cache.mimir, chats: this.upsert(this.cache.mimir.chats, chat) } };
+    this.flush();
+    return Promise.resolve();
+  }
+
+  deleteChat(id: string): Promise<void> {
+    const m = this.cache.mimir;
+    this.cache = {
+      ...this.cache,
+      mimir: {
+        chats: m.chats.filter((c) => c.id !== id),
+        items: m.items.filter((r) => r.chatId !== id),
+        messages: m.messages.filter((r) => r.chatId !== id),
+      },
+    };
     this.flush();
     return Promise.resolve();
   }

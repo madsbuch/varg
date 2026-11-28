@@ -12,11 +12,11 @@ use serde_json::Value;
 use crate::legacy::{read_chat_item, read_template};
 
 use crate::model::{
-    enum_from_text, enum_text, BlobInfo, ChatEntry, ChatItem, ChatMessage, Exercise, HeartRate, PersonalRecord, SavedProgram, Session,
+    enum_from_text, enum_text, BlobInfo, Chat, ChatEntry, ChatItem, ChatMessage, Exercise, HeartRate, PersonalRecord, SavedProgram, Session,
     SessionEntry, Snapshot, WorkoutSet,
 };
 use crate::schema::{
-    blobs, exercises, mimir_items, mimir_messages, personal_records, programs, session_entries, sessions, settings,
+    blobs, exercises, mimir_chats, mimir_items, mimir_messages, personal_records, programs, session_entries, sessions, settings,
     workout_sets,
 };
 
@@ -145,6 +145,7 @@ struct ItemRow {
     id: String,
     seq: i32,
     body: String,
+    chat_id: String,
 }
 
 #[derive(Queryable, Selectable, Insertable, AsChangeset)]
@@ -153,6 +154,16 @@ struct MessageRow {
     id: String,
     seq: i32,
     body: String,
+    chat_id: String,
+}
+
+#[derive(Queryable, Selectable, Insertable, AsChangeset)]
+#[diesel(table_name = mimir_chats, check_for_backend(diesel::sqlite::Sqlite))]
+struct ChatRow {
+    id: String,
+    title: String,
+    created_at: String,
+    answering: bool,
 }
 
 #[derive(Queryable, Selectable, Insertable, AsChangeset)]
@@ -378,7 +389,10 @@ impl Store {
                 }
             }
 
-            for row in mimir_items::table.select(ItemRow::as_select()).order(mimir_items::seq).load(c)? {
+            for row in mimir_chats::table.select(ChatRow::as_select()).order((mimir_chats::created_at, mimir_chats::id)).load(c)? {
+                snap.mimir_chats.push(Chat { id: row.id, title: row.title, created_at: row.created_at, answering: row.answering });
+            }
+            for row in mimir_items::table.select(ItemRow::as_select()).order((mimir_items::chat_id, mimir_items::seq)).load(c)? {
                 let what = format!("chat item {}", row.id);
                 match json_value(&row.body, &what).and_then(|v| read_chat_item(v).map_err(|e| format!("{what}: {e}"))) {
                     Ok((body, converted)) => {
@@ -386,14 +400,14 @@ impl Store {
                             let text = serde_json::to_string(&body)?;
                             diesel::update(mimir_items::table.find(&row.id)).set(mimir_items::body.eq(text)).execute(c)?;
                         }
-                        snap.mimir_items.push(ChatEntry { id: row.id, seq: row.seq, body });
+                        snap.mimir_items.push(ChatEntry { id: row.id, chat_id: row.chat_id, seq: row.seq, body });
                     }
                     Err(p) => snap.problems.push(p),
                 }
             }
-            for row in mimir_messages::table.select(MessageRow::as_select()).order(mimir_messages::seq).load(c)? {
+            for row in mimir_messages::table.select(MessageRow::as_select()).order((mimir_messages::chat_id, mimir_messages::seq)).load(c)? {
                 match serde_json::from_str::<ChatMessage>(&row.body) {
-                    Ok(body) => snap.mimir_messages.push(ChatEntry { id: row.id, seq: row.seq, body }),
+                    Ok(body) => snap.mimir_messages.push(ChatEntry { id: row.id, chat_id: row.chat_id, seq: row.seq, body }),
                     Err(e) => snap.problems.push(format!("chat message {}: {e}", row.id)),
                 }
             }
@@ -573,8 +587,33 @@ impl Store {
         })
     }
 
+    pub fn save_chat(&self, chat: &Chat) -> Result<()> {
+        let row = ChatRow { id: chat.id.clone(), title: chat.title.clone(), created_at: chat.created_at.clone(), answering: chat.answering };
+        self.with(|c| {
+            diesel::insert_into(mimir_chats::table)
+                .values(&row)
+                .on_conflict(mimir_chats::id)
+                .do_update()
+                .set(&row)
+                .execute(c)?;
+            Ok(())
+        })
+    }
+
+    /// A chat with every message and item in it, all or nothing (Spec: counsel.CHT-5).
+    pub fn delete_chat(&self, id: &str) -> Result<()> {
+        self.with(|c| {
+            c.transaction::<_, StoreError, _>(|c| {
+                diesel::delete(mimir_items::table.filter(mimir_items::chat_id.eq(id))).execute(c)?;
+                diesel::delete(mimir_messages::table.filter(mimir_messages::chat_id.eq(id))).execute(c)?;
+                diesel::delete(mimir_chats::table.find(id)).execute(c)?;
+                Ok(())
+            })
+        })
+    }
+
     pub fn save_chat_item(&self, r: &ChatEntry<ChatItem>) -> Result<()> {
-        let row = ItemRow { id: r.id.clone(), seq: r.seq, body: serde_json::to_string(&r.body)? };
+        let row = ItemRow { id: r.id.clone(), seq: r.seq, body: serde_json::to_string(&r.body)?, chat_id: r.chat_id.clone() };
         self.with(|c| {
             diesel::insert_into(mimir_items::table)
                 .values(&row)
@@ -594,7 +633,7 @@ impl Store {
     }
 
     pub fn save_chat_message(&self, r: &ChatEntry<ChatMessage>) -> Result<()> {
-        let row = MessageRow { id: r.id.clone(), seq: r.seq, body: serde_json::to_string(&r.body)? };
+        let row = MessageRow { id: r.id.clone(), seq: r.seq, body: serde_json::to_string(&r.body)?, chat_id: r.chat_id.clone() };
         self.with(|c| {
             diesel::insert_into(mimir_messages::table)
                 .values(&row)

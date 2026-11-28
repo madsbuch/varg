@@ -29,7 +29,7 @@ function emptyData(): AppData {
     sessions: [],
     prs: [],
     programs: [],
-    mimir: { items: [], messages: [] },
+    mimir: { chats: [], items: [], messages: [] },
   };
 }
 

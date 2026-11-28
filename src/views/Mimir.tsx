@@ -1,13 +1,31 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import type { ChatItem, Template } from "../types";
+import type { Chat, ChatItem, Template } from "../types";
+import type { SagaView } from "./History";
+import type { Tab } from "../App";
 import { useApp } from "../lib/app-context";
-import { clearChat, saveFromChat, send, stop, subscribeTurn, turnSnapshot } from "../lib/mimir";
-import { loadMimirSettings } from "../lib/openrouter";
+import {
+  answer,
+  chatHistory,
+  chatItems,
+  chatTitle,
+  cutOff,
+  dismissCut,
+  newChat,
+  saveCard,
+  stop,
+  subscribeTurn,
+  turnSnapshot,
+  withoutChat,
+  type Screen,
+} from "../lib/mimir";
+import { loadMimirSettings, missingSetting } from "../lib/openrouter";
 import { templatesWith, withoutProgram } from "../lib/programs";
+import { uid } from "../lib/store";
 import { templateLength, LEVEL_LABEL } from "../lib/catalog";
 import { formatSeconds } from "../lib/units";
 import { ConfirmSheet } from "../components/ui";
 import { IconTrash } from "../components/icons";
+import { Markdown } from "../components/Markdown";
 import { schemeOf } from "../lib/plan";
 
 const STARTERS = [
@@ -17,30 +35,82 @@ const STARTERS = [
   "Where am I stalling?",
 ];
 
+/** What the screen shows: the list of chats, or one chat (null: a new one, made on its first message). */
+type View = { kind: "list" } | { kind: "chat"; id: string | null };
+
+/* The open chat outlives the tab: coming back to Mímir continues where it was. */
+let lastView: View = { kind: "chat", id: null };
+function remember(v: View): void {
+  lastView = v;
+}
+
 /**
- * Mímir, the trainer: a chat that sets up programs with the owner and
- * recommends what to do from the history. See lib/mimir.ts.
+ * Mímir, the trainer: chats that set up programs with the owner and
+ * recommend what to do from the history. See lib/mimir.ts.
  */
-export default function Mimir({ goto, openWorkout }: { goto: (t: "settings") => void; openWorkout: (id: string) => void }) {
-  const { data, update } = useApp();
+export default function Mimir({ goto, openWorkout }: { goto: (t: Tab, view?: SagaView) => void; openWorkout: (id: string) => void }) {
+  const { data, update, read } = useApp();
   const turn = useSyncExternalStore(subscribeTurn, turnSnapshot);
   const programs = data.programs;
-  const items = data.mimir.items;
+  const [view, setViewState] = useState<View>(lastView);
+  const setView = (v: View) => {
+    remember(v);
+    setViewState(v);
+  };
   const [draft, setDraft] = useState("");
   const [showPrograms, setShowPrograms] = useState(false);
   const [deleting, setDeleting] = useState<Template | null>(null);
+  const [deletingChat, setDeletingChat] = useState<Chat | null>(null);
   const [settings] = useState(loadMimirSettings);
-  const hasKey = settings.apiKey !== "";
+  // Spec: counsel.AGT-1
+  const missing = missingSetting(settings);
   const end = useRef<HTMLDivElement>(null);
+
+  const chats = useMemo(() => chatHistory(data), [data]);
+  // A chat deleted elsewhere (or never made) is a new one.
+  const chat = view.kind === "chat" && view.id !== null ? chats.find((c) => c.id === view.id) : undefined;
+  const items = useMemo(() => (chat ? chatItems(data, chat.id) : []), [data, chat]);
+  const busyHere = turn.busy !== null && turn.chatId !== null && turn.chatId === chat?.id;
+  const failure = turn.failure !== null && turn.failure.chatId === chat?.id ? turn.failure : null;
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
-  }, [items.length, turn.busy]);
+  }, [items.length, turn.busy, view.kind]);
+
+  // Spec: counsel.ACT-6
+  const open = (target: { screen: Screen } | { workoutId: string }) => {
+    if ("workoutId" in target) {
+      openWorkout(target.workoutId);
+      return;
+    }
+    const where: Record<Screen, [Tab, SagaView?]> = {
+      den: ["home"],
+      hunt: ["train"],
+      saga: ["history", "sessions"],
+      records: ["history", "records"],
+      fraedi: ["library"],
+      skipan: ["settings"],
+    };
+    const [tab, saga] = where[target.screen];
+    goto(tab, saga);
+  };
+  // Settings read at the tap: Skipan may have changed them since this screen mounted.
+  const run = (chatId: string, text?: string) => answer({ settings: loadMimirSettings(), read, update, open }, chatId, text);
 
   const submit = (text: string) => {
-    if (!text.trim() || turn.busy !== null) return;
+    if (!text.trim() || turn.busy !== null || missing !== null) return;
     setDraft("");
-    void send(loadMimirSettings(), data, update, text);
+    let id = chat?.id;
+    if (id === undefined) {
+      const made = uid("chat");
+      update((d) => newChat(d, made, new Date().toISOString()));
+      setView({ kind: "chat", id: made });
+      id = made;
+    }
+    void run(id, text);
+  };
+  const carryOn = () => {
+    if (chat) void run(chat.id);
   };
 
   return (
@@ -48,14 +118,16 @@ export default function Mimir({ goto, openWorkout }: { goto: (t: "settings") => 
       <div className="eyebrow">Mímir · keeper of the well</div>
       <h2 className="screen-title">Trainer</h2>
       <div className="filter-row tight">
+        {/* Spec: counsel.CHT-2, counsel.CHT-3 */}
+        <button className={`filter-chip ${view.kind === "list" ? "on" : ""}`} aria-pressed={view.kind === "list"} onClick={() => { setView(view.kind === "list" ? { kind: "chat", id: chat?.id ?? null } : { kind: "list" }); }}>
+          Chats · {chats.length}
+        </button>
+        <button className="filter-chip" disabled={view.kind === "chat" && view.id === null} onClick={() => { setView({ kind: "chat", id: null }); }}>
+          New chat
+        </button>
         <button className={`filter-chip ${showPrograms ? "on" : ""}`} aria-pressed={showPrograms} onClick={() => { setShowPrograms((v) => !v); }}>
           My programs · {programs.length}
         </button>
-        {items.length > 0 && (
-          <button className="filter-chip" disabled={turn.busy !== null} onClick={() => { clearChat(update); }}>
-            New chat
-          </button>
-        )}
       </div>
 
       {showPrograms && (
@@ -74,77 +146,106 @@ export default function Mimir({ goto, openWorkout }: { goto: (t: "settings") => 
         </div>
       )}
 
-      {!hasKey && (
+      {missing !== null && (
         <div className="card" style={{ marginTop: 10 }}>
-          <div style={{ color: "var(--danger)" }}>No OpenRouter key</div>
+          <div style={{ color: "var(--danger)" }}>{missing}</div>
           <button className="btn" style={{ marginTop: 10 }} onClick={() => { goto("settings"); }}>
             Skipan → Mímir
           </button>
         </div>
       )}
 
-      <div className="mimir-chat">
-        {items.length === 0 && hasKey && (
-          <div className="filter-row" style={{ flexWrap: "wrap" }}>
-            {STARTERS.map((s) => (
-              <button key={s} className="filter-chip" onClick={() => { submit(s); }}>{s}</button>
+      {view.kind === "list" ? (
+        <div className="mimir-chats">
+          {chats.length === 0 && <div className="muted">No chats yet</div>}
+          {chats.map((c) => (
+            <div key={c.id} className="card row">
+              <button className="link chat-title" onClick={() => { setView({ kind: "chat", id: c.id }); }}>
+                {chatTitle(data, c)}
+              </button>
+              <span className="muted" style={{ fontSize: 12 }}>
+                {cutOff(c, turn) ? <span style={{ color: "var(--danger)" }}>Cut off · </span> : null}
+                {c.createdAt.slice(0, 10)}
+              </span>
+              <button
+                className="btn ghost sm"
+                style={{ width: "auto" }}
+                aria-label={`Delete ${chatTitle(data, c)}`}
+                disabled={turn.chatId === c.id && turn.busy !== null}
+                onClick={() => { setDeletingChat(c); }}
+              >
+                <IconTrash />
+              </button>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <>
+          <div className="mimir-chat">
+            {items.length === 0 && missing === null && (
+              <div className="filter-row" style={{ flexWrap: "wrap" }}>
+                {STARTERS.map((s) => (
+                  <button key={s} className="filter-chip" onClick={() => { submit(s); }}>{s}</button>
+                ))}
+              </div>
+            )}
+            {items.map((row) => (
+              <Item
+                key={row.id}
+                item={row.body}
+                find={(id) => templatesWith(programs).find((t) => t.id === id)}
+                onSave={(t) => { update((d) => saveCard(d, row.id, t, new Date().toISOString())); }}
+                onOpen={openWorkout}
+              />
             ))}
+            {busyHere && (
+              <div className="mimir-busy muted">
+                {turn.busy}…
+                {/* Spec: counsel.AGT-2 */}
+                <button className="link" style={{ marginLeft: 10 }} onClick={stop}>Stop</button>
+              </div>
+            )}
+            {/* Spec: counsel.AGT-4, counsel.AGT-6 */}
+            {chat && !busyHere && cutOff(chat, turn) && (
+              <div className="persist-error" role="status">
+                <div style={{ flex: 1, minWidth: 0, wordBreak: "break-word" }}>{failure ? failure.text : "Answer cut off"}</div>
+                <button className="btn ghost sm" style={{ width: "auto" }} disabled={turn.busy !== null || missing !== null} onClick={carryOn}>
+                  {failure ? "Retry" : "Continue"}
+                </button>
+                <button className="btn ghost sm" style={{ width: "auto" }} onClick={() => { dismissCut(update, chat.id); }}>
+                  Leave
+                </button>
+              </div>
+            )}
+            <div ref={end} />
           </div>
-        )}
-        {items.map((row) => (
-          <Item
-            key={row.id}
-            item={row.body}
-            find={(id) => templatesWith(programs).find((t) => t.id === id)}
-            onSave={(t) => { saveFromChat(update, row.id, t); }}
-            onOpen={openWorkout}
-          />
-        ))}
-        {turn.busy !== null && (
-          <div className="mimir-busy muted">
-            {turn.busy}…
-            <button className="link" style={{ marginLeft: 10 }} onClick={stop}>Stop</button>
-          </div>
-        )}
-        {turn.failure && (
-          <div className="persist-error" role="status">
-            <div style={{ flex: 1, minWidth: 0, wordBreak: "break-word" }}>{turn.failure.text}</div>
-            <button
-              className="btn ghost sm"
-              style={{ width: "auto" }}
-              onClick={() => { if (turn.failure) void send(loadMimirSettings(), data, update, turn.failure.message, true); }}
-            >
-              Retry
-            </button>
-          </div>
-        )}
-        <div ref={end} />
-      </div>
 
-      <form
-        className="mimir-input"
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit(draft);
-        }}
-      >
-        <textarea
-          rows={2}
-          value={draft}
-          placeholder={hasKey ? "Ask Mímir" : "Add a key in Skipan first"}
-          disabled={!hasKey}
-          onChange={(e) => { setDraft(e.target.value); }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
+          <form
+            className="mimir-input"
+            onSubmit={(e) => {
               e.preventDefault();
               submit(draft);
-            }
-          }}
-        />
-        <button className="btn primary" style={{ width: "auto" }} disabled={!hasKey || turn.busy !== null || !draft.trim()}>
-          Send
-        </button>
-      </form>
+            }}
+          >
+            <textarea
+              rows={2}
+              value={draft}
+              placeholder={missing === null ? "Ask Mímir" : `${missing} · Skipan first`}
+              disabled={missing !== null}
+              onChange={(e) => { setDraft(e.target.value); }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  submit(draft);
+                }
+              }}
+            />
+            <button className="btn primary" style={{ width: "auto" }} disabled={missing !== null || turn.busy !== null || !draft.trim()}>
+              Send
+            </button>
+          </form>
+        </>
+      )}
 
       {deleting && (
         <ConfirmSheet
@@ -153,6 +254,20 @@ export default function Mimir({ goto, openWorkout }: { goto: (t: "settings") => 
           confirmLabel="Delete"
           onConfirm={() => { update((d) => withoutProgram(d, deleting.id)); }}
           onClose={() => { setDeleting(null); }}
+        />
+      )}
+      {/* Spec: counsel.CHT-5 */}
+      {deletingChat && (
+        <ConfirmSheet
+          title={`Delete “${chatTitle(data, deletingChat)}”?`}
+          message="Programs saved from it stay in the Hunt."
+          confirmLabel="Delete"
+          onConfirm={() => {
+            const id = deletingChat.id;
+            update((d) => withoutChat(d, id));
+            if (view.kind === "chat" && view.id === id) setView({ kind: "list" });
+          }}
+          onClose={() => { setDeletingChat(null); }}
         />
       )}
     </div>
@@ -169,9 +284,12 @@ function Item({ item, find, onSave, onOpen }: {
     case "user":
       return <div className="mimir-msg user">{item.text}</div>;
     case "mimir":
-      return <div className="mimir-msg">{item.text}</div>;
+      return <div className="mimir-msg md-msg"><Markdown text={item.text} /></div>;
     case "error":
       return <div className="mimir-msg" style={{ color: "var(--danger)" }}>{item.text}</div>;
+    // Spec: counsel.CHT-4
+    case "query":
+      return <div className="mimir-query">· {item.label}</div>;
     case "program":
       return (
         <ProgramCard template={item.template}>

@@ -84,6 +84,7 @@ diesel::table! {
         id -> Text,
         seq -> Integer,
         body -> Text,
+        chat_id -> Text,
     }
 }
 
@@ -92,6 +93,16 @@ diesel::table! {
         id -> Text,
         seq -> Integer,
         body -> Text,
+        chat_id -> Text,
+    }
+}
+
+diesel::table! {
+    mimir_chats (id) {
+        id -> Text,
+        title -> Text,
+        created_at -> Text,
+        answering -> Bool,
     }
 }
 
@@ -119,5 +130,6 @@ diesel::allow_tables_to_appear_in_same_query!(
     programs,
     mimir_items,
     mimir_messages,
+    mimir_chats,
     blobs,
 );

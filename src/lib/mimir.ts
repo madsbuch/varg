@@ -1,27 +1,29 @@
 /**
- * Mímir: the trainer. In the myths Odin gave an eye to drink from Mímir's
- * well and came away knowing; here the well is the owner's own training
- * log, records and watch data.
+ * Mímir: the trainer, Varg's adoption of the shared part Counsel
+ * (.spec/counsel; the profession, `counsel.profession`, is "Mímir"). In the
+ * myths Odin gave an eye to drink from Mímir's well and came away knowing;
+ * here the well is the owner's own training log, records and watch data.
  *
- * Two jobs, one conversation, an LLM through OpenRouter (openrouter.ts):
- *  - Set up a new program with the owner. The request is the spec, exactly
- *    as CLAUDE.md asks of the coding agent: station order, work and rest,
- *    rounds. Mímir writes a `Template` from built-in exercises only (each
- *    has its own animation and cues), it is checked by `templateProblems`
- *    (the same rules check:content holds the built-ins to), and only a program
- *    with no problems reaches the owner, as a card with Save.
+ * Two jobs, an LLM through OpenRouter (openrouter.ts) on the owner's key:
+ *  - Set up programs with the owner. The request is the spec, exactly as
+ *    CLAUDE.md asks of the coding agent: station order, work and rest,
+ *    rounds. Mímir writes a `Template` from built-in exercises only, checked
+ *    by `templateProblems` (the rules check:content holds the built-ins to).
+ *    A program the owner asked for is saved at once; one Mímir thinks of
+ *    itself is a card with Save (Spec: MIM-4).
  *  - Recommend what to do next from the history, records, the watch's
  *    readiness and the library, as a card that opens the workout.
  *
- * The model never writes to anything itself: saving is the owner's tap.
- * Everything it sends is read strictly (decode.ts): wrong types and unknown
- * fields come back to it as problems to fix, never coerced into a program.
+ * It reads through read tools that cannot write (Spec: MIM-2), and changes
+ * the app only through actions defined here, which make the change exactly
+ * as the screens do. Everything the model sends is read strictly: wrong types
+ * and unknown fields come back to it as problems to fix, never coerced.
  *
- * The chat lives in the training database (AppData.mimir), so it survives a
- * restart; only the turn in flight (busy, failure) is module state, so it
- * keeps running when the owner switches tabs.
+ * Each conversation is a chat of its own, kept in the training database
+ * (AppData.mimir) with every message, tool call and result. A turn writes
+ * as it goes, so stopping it, or the phone ending it, keeps what was done.
  */
-import type { AppData, ChatEntry, ChatItem, ChatMessage, Exercise, MusicProfile, Template } from "../types";
+import type { AppData, Chat, ChatEntry, ChatItem, ChatMessage, Exercise, MusicProfile, Template } from "../types";
 import type { MimirSettings, ToolSpec } from "./openrouter";
 import { complete } from "./openrouter";
 import { PROGRAM_PREFIX, templatesWith, withProgram } from "./programs";
@@ -47,36 +49,102 @@ import {
 } from "./schema";
 import { schemeOf, templateExerciseIds } from "./plan";
 
-/* ------------------------------ The chat --------------------------------- */
+/* ------------------------------ The spec's values -------------------------- */
+// Constants that follow the spec's named values (.spec/index.json, the
+// import's `values`, and .spec/counsel); scripts/mimir.test.ts fails when
+// one drifts.
 
-/** Old turns fall off the front; the model needs the thread, not the archive. */
-const MAX_MESSAGES = 80;
-/** What the owner can scroll back through. */
-const MAX_ITEMS = 200;
+/** Spec: counsel.profession (Varg's own value). */
+export const PROFESSION = "Mímir";
+/** Spec: counsel.purpose (Varg's own value). */
+export const PURPOSE =
+  "Varg is a workout tracker for one athlete: guided workouts, logged strength sessions, indoor rides, records, and the programs the trainer writes with him.";
+/** Tool calls per answer. Spec: counsel.max-steps */
+export const MAX_STEPS = 20;
+
+/* ------------------------------- The chats --------------------------------- */
+
+/** What is sent to the model: the newest of the chat, never the archive. Storage keeps every row. */
+const CONTEXT_MESSAGES = 80;
+/** A chat Mímir has not named shows its first message, cut to this. */
+export const TITLE_LENGTH = 40;
 
 /** Drop the oldest messages, never splitting a tool call from its results. */
-function trim<T extends { body: ChatMessage }>(messages: readonly T[], max: number): T[] {
+export function forContext(messages: readonly ChatMessage[], max = CONTEXT_MESSAGES): ChatMessage[] {
   if (messages.length <= max) return [...messages];
   let start = messages.length - max;
-  while (start < messages.length && messages[start]?.body.role !== "user") start++;
+  while (start < messages.length && messages[start]?.role !== "user") start++;
   return messages.slice(start);
 }
 
-function nextSeq(rows: readonly { seq: number }[]): number {
-  return rows.reduce((m, r) => Math.max(m, r.seq), 0) + 1;
+function nextSeq(rows: readonly { chatId: string; seq: number }[], chatId: string): number {
+  return rows.reduce((m, r) => (r.chatId === chatId ? Math.max(m, r.seq) : m), 0) + 1;
 }
 
-function entries<T>(rows: readonly ChatEntry<T>[], bodies: readonly T[]): ChatEntry<T>[] {
-  const seq = nextSeq(rows);
-  return [...rows, ...bodies.map((body, i) => ({ id: uid("chat"), seq: seq + i, body }))];
+function entries<T>(rows: readonly ChatEntry<T>[], chatId: string, bodies: readonly T[]): ChatEntry<T>[] {
+  const seq = nextSeq(rows, chatId);
+  return [...rows, ...bodies.map((body, i) => ({ id: uid("chat"), chatId, seq: seq + i, body }))];
 }
 
-function withItems(data: AppData, items: readonly ChatItem[]): AppData {
-  return { ...data, mimir: { ...data.mimir, items: entries(data.mimir.items, items).slice(-MAX_ITEMS) } };
+export function withItems(data: AppData, chatId: string, items: readonly ChatItem[]): AppData {
+  return { ...data, mimir: { ...data.mimir, items: entries(data.mimir.items, chatId, items) } };
 }
 
-function withMessages(data: AppData, messages: readonly ChatMessage[]): AppData {
-  return { ...data, mimir: { ...data.mimir, messages: trim(entries(data.mimir.messages, messages), MAX_MESSAGES) } };
+export function withMessages(data: AppData, chatId: string, messages: readonly ChatMessage[]): AppData {
+  return { ...data, mimir: { ...data.mimir, messages: entries(data.mimir.messages, chatId, messages) } };
+}
+
+function withChat(data: AppData, chatId: string, patch: (c: Chat) => Chat): AppData {
+  return { ...data, mimir: { ...data.mimir, chats: data.mimir.chats.map((c) => (c.id === chatId ? patch(c) : c)) } };
+}
+
+export function newChat(data: AppData, id: string, now: string): AppData {
+  return { ...data, mimir: { ...data.mimir, chats: [...data.mimir.chats, { id, title: "", createdAt: now, answering: false }] } };
+}
+
+/** A chat and everything in it. */
+// Spec: counsel.CHT-5
+export function withoutChat(data: AppData, chatId: string): AppData {
+  const m = data.mimir;
+  return {
+    ...data,
+    mimir: {
+      chats: m.chats.filter((c) => c.id !== chatId),
+      items: m.items.filter((r) => r.chatId !== chatId),
+      messages: m.messages.filter((r) => r.chatId !== chatId),
+    },
+  };
+}
+
+export function chatItems(data: AppData, chatId: string): ChatEntry<ChatItem>[] {
+  return data.mimir.items.filter((r) => r.chatId === chatId).sort((a, b) => a.seq - b.seq);
+}
+
+export function chatMessages(data: AppData, chatId: string): ChatMessage[] {
+  return data.mimir.messages.filter((r) => r.chatId === chatId).sort((a, b) => a.seq - b.seq).map((r) => r.body);
+}
+
+/** Cut to `max` characters at a word where it can, with an ellipsis. */
+export function truncate(text: string, max = TITLE_LENGTH): string {
+  const one = text.replace(/\s+/g, " ").trim();
+  if (one.length <= max) return one;
+  const cut = one.slice(0, max - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > max / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+
+/** Mímir's name for the chat, or its first message, truncated. */
+// Spec: counsel.CHT-8
+export function chatTitle(data: AppData, chat: Chat): string {
+  if (chat.title.trim() !== "") return chat.title;
+  const first = chatItems(data, chat.id).find((r) => r.body.kind === "user");
+  return first?.body.kind === "user" ? truncate(first.body.text) : "New chat";
+}
+
+/** The chats, newest first: the history of conversations. */
+// Spec: counsel.CHT-2
+export function chatHistory(data: AppData): Chat[] {
+  return [...data.mimir.chats].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
 }
 
 /* ---------------------------- The catalogue ------------------------------ */
@@ -99,17 +167,45 @@ function catalogue(exercises: Exercise[]): string {
 
 /* ------------------------------ The prompt -------------------------------- */
 
-function systemPrompt(data: AppData): string {
-  const today = new Date();
-  return `You are Mímir, the trainer inside Varg, a rugged offline-first military-style workout app. You talk with its one user, the owner, who trains alone with you as coach. Today is ${today.toISOString().slice(0, 10)} (${today.toLocaleDateString("en-GB", { weekday: "long" })}).
+/** Today's date and time where the owner is, as the model is told it. */
+export function nowLine(now: Date, timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone): string {
+  const when = new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(now);
+  return `${when} (${timeZone})`;
+}
+
+// Spec: counsel.IDN-1, counsel.IDN-2, counsel.IDN-3, counsel.IDN-4, counsel.ACT-1, counsel.ACT-3
+export function systemPrompt(data: AppData, model: string, now = new Date()): string {
+  return `You are ${PROFESSION}, the trainer inside Varg. ${PURPOSE} ${PROFESSION} is your profession in this app, not a personal name: introduce yourself as "${PROFESSION}, your trainer". You talk with the app's one user, the owner, who trains alone with you as coach.
+
+You are an AI, the model ${model} on OpenRouter. Never claim to be a person; asked, say you are an AI and name that model. Answer in the language the owner writes in.
+
+It is now ${nowLine(now)}.
+
+THE DATA. The owner's training log (the Saga): finished sessions with their sets (kg, reps, seconds, metres, RPE) and heart rate. Personal records per exercise. The workout library (the Hunt): built-in workouts and the programs you saved with the owner. Garmin readiness (sleep, HRV, Body Battery, resting HR), watch activities, FTP (${loadFtp()} W now) and heart-rate zones. Read it with the read tools; they cannot change anything.
 
 You do two things.
 
-1. SET UP NEW PROGRAMS. The owner describes a workout ("20 s sit-ups, cardio, push-ups… 10 s rest, 3 rounds") or asks you to design one. Their words are the spec: match station order, work and rest seconds, round count and any alternation exactly. If their arithmetic does not come out (a stated total ten seconds off), build what they asked and say so plainly; never silently round. Ask one short question only when something essential is missing; otherwise build it. Then call propose_program. It checks the program against the app's rules and either returns problems (fix them and call it again, without bothering the owner) or shows the owner a card with a Save button. Do not restate the program after the card is shown; one line on any choice you made is enough.
+1. SET UP PROGRAMS. The owner describes a workout ("20 s sit-ups, cardio, push-ups… 10 s rest, 3 rounds") or asks you to design one. Their words are the spec: match station order, work and rest seconds, round count and any alternation exactly. If their arithmetic does not come out (a stated total ten seconds off), build what they asked and say so plainly; never silently round. Ask one short question only when something essential is missing; otherwise build it.
+   - When the owner asked for the program, or for a change to one of their saved programs, call save_program: it checks the program and saves it at once, or returns problems (fix them and call it again, without bothering the owner).
+   - When the program is your own idea, call propose_program: the owner sees a card with Save and decides. Never save what the owner did not ask for.
+   After either, do not restate the program; one line on any choice you made is enough.
 
-2. RECOMMEND. When asked what to do (today, this week), look at the facts first: get_history, get_records, get_readiness, list_workouts. Weigh recent load, what has been neglected, sleep/HRV/Body Battery, and progress. Recommend with recommend_workout (shows a card that opens the workout). Prefer the library's workouts; propose a new program only when nothing fits. Be specific: name the numbers from the history that drove the choice.
+2. RECOMMEND. When asked what to do (today, this week), look at the facts first: get_history, get_records, get_readiness, list_workouts. Weigh recent load, what has been neglected, sleep/HRV/Body Battery, and progress. Recommend with recommend_workout (a card that opens the workout). Prefer the library's workouts; propose a new program only when nothing fits. Name the numbers from the history that drove the choice.
 
-Style: short, direct, like a good coach between sets. Plain text, no markdown headings or tables. Metric units only (kg, m, km). Program names, schemes and stage labels are labels, not prose: "4 rounds · 8 stations · 40 s work / 20 s rest", "100 push-ups".
+You change the app only through save_program and open; never by any other means. open shows the owner a screen or a workout, when they ask to see it.
+
+Name the chat with name_chat once its topic is clear: two to five words.
+
+Style: short, direct, like a good coach between sets. Markdown is rendered (short lists, bold, a small table when it helps); no long essays. Metric units only (kg, m, km). Program names, schemes and stage labels are labels, not prose: "4 rounds · 8 stations · 40 s work / 20 s rest", "100 push-ups". You have at most ${MAX_STEPS} tool calls per answer.
 
 PROGRAMS. Use only exercise ids from the catalogue below; nothing else exists on the device, and every listed one has its own animation and cues. A program is {name, description, level, plan, music?, gear?}. The plan is exactly ONE of these, chosen by "kind":
 
@@ -117,7 +213,7 @@ PROGRAMS. Use only exercise ids from the catalogue below; nothing else exists on
 - {"kind": "emom", minute (usually 60), rounds, stations: [{exerciseId, reps: [one whole count per round] OR seconds: [one per round, under the minute], perSide?: "leg"|"arm" (reps then even), focus?: "what it trains"}], warmup?: [{exerciseId, seconds}] run back to back first (total a multiple of 20 s), note?}. Reps only for reps/weight_reps exercises, seconds only for time exercises. Never a range.
 - {"kind": "flow", steps: [{exerciseId, seconds 10-300, side?: "left"|"right"}], transition: seconds 0-60 to move between poses, note?}: yoga. A one-sided pose comes as a left step immediately followed by the same pose right, same hold.
 - {"kind": "forTime", stages: [{exerciseId, label, reps? | meters?}], scheme, estimateMinutes}: a fixed amount of work scored by time. Reps for reps/weight_reps exercises, meters for distance_time; the label states that number ("21 kettlebell swings", "400 m run" or "1.6 km run"). Scheme like "3 rounds: 400 m run · 21 kettlebell swings @ 24/16 kg · for time".
-- {"kind": "ride", segments: [{label, ftp: [low%, high%], seconds | kcal, cadence?: [lo, hi], hrZone?: 1-5}], race?: true exactly when any segment is kcal, scheme, estimateMinutes only when a segment is kcal}: the indoor bike. hrZone segments are at least 180 s and the scheme says "heart-rate zone N". Watts follow the owner's FTP (${loadFtp()} W now).
+- {"kind": "ride", segments: [{label, ftp: [low%, high%], seconds | kcal, cadence?: [lo, hi], hrZone?: 1-5}], race?: true exactly when any segment is kcal, scheme, estimateMinutes only when a segment is kcal}: the indoor bike. hrZone segments are at least 180 s and the scheme says "heart-rate zone N". Watts follow the owner's FTP.
 - {"kind": "logged", exercises: [ids], scheme, estimateMinutes}: strength work, sets written in by hand. The scheme gives sets × reps and loads ("5 × 5 @ 80 % 1RM · 3 × 8").
 
 Interval, EMOM and flow schemes are written by the app from the numbers; give them no scheme (a short note, like "both sides", is appended). No other fields anywhere: an unknown field is an error.
@@ -132,6 +228,19 @@ ${catalogue(usableExercises(data))}`;
 
 /* ------------------------------- The tools -------------------------------- */
 
+const PROGRAM_PARAMS = {
+  type: "object",
+  properties: {
+    program: { type: "object", description: "The program, in the format from the instructions." },
+    replaces: { type: "string", description: "Id of the owner's saved program this replaces, if any." },
+  },
+  required: ["program"],
+};
+
+/** The screens open can show, by the names the owner knows them by. */
+const SCREENS = ["den", "hunt", "saga", "records", "fraedi", "skipan"] as const;
+export type Screen = (typeof SCREENS)[number];
+
 const TOOLS: ToolSpec[] = [
   {
     type: "function",
@@ -140,7 +249,7 @@ const TOOLS: ToolSpec[] = [
       description: "The owner's finished sessions, newest first: what was done, sets, duration, heart rate; plus watch activities Varg did not log (runs, rides elsewhere).",
       parameters: {
         type: "object",
-        properties: { days: { type: "integer", description: "How far back, default 42, max 365." } },
+        properties: { days: { type: "integer", description: "How far back, default 42, max 3650." } },
       },
     },
   },
@@ -160,23 +269,24 @@ const TOOLS: ToolSpec[] = [
     type: "function",
     function: {
       name: "list_workouts",
-      description: "Every workout in the library (built-ins and the owner's saved programs): id, name, kind, level, length, exercises, scheme.",
+      description: "Every workout in the library (built-ins and the owner's saved programs): id, name, kind, level, length, exercises, scheme; the owner's programs in full.",
       parameters: { type: "object", properties: {} },
     },
   },
   {
     type: "function",
     function: {
+      name: "save_program",
+      description: "Only when the owner asked for this program or change: check it against the app's rules and save it at once. Returns the problems to fix, or that it was saved.",
+      parameters: PROGRAM_PARAMS,
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "propose_program",
-      description: "Check a program against the app's rules. Returns the problems to fix, or shows the owner a card with Save.",
-      parameters: {
-        type: "object",
-        properties: {
-          program: { type: "object", description: "The program, in the format from the instructions." },
-          replaces: { type: "string", description: "Id of the owner's saved program this replaces, if any." },
-        },
-        required: ["program"],
-      },
+      description: "A program that is your own idea: check it against the app's rules. Returns the problems to fix, or shows the owner a card with Save.",
+      parameters: PROGRAM_PARAMS,
     },
   },
   {
@@ -194,13 +304,37 @@ const TOOLS: ToolSpec[] = [
       },
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "open",
+      description: "Show the owner a screen (den: home, hunt: workouts, saga: logged sessions, records, fraedi: exercise library, skipan: settings) or a workout by id, when they ask to see it.",
+      parameters: {
+        type: "object",
+        properties: { screen: { type: "string", enum: [...SCREENS] }, workoutId: { type: "string" } },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "name_chat",
+      description: "Name this chat, two to five words, once its topic is clear.",
+      parameters: { type: "object", properties: { title: { type: "string" } }, required: ["title"] },
+    },
+  },
 ];
 
 /* Each tool's arguments, strict: the model's JSON is typed before a tool runs. */
 const NoArgs = z.strictObject({});
-const HistoryArgs = z.strictObject({ days: z.int().min(1).max(365).optional() });
-const ProposeArgs = z.strictObject({ program: z.unknown(), replaces: z.string().min(1).optional() });
+const HistoryArgs = z.strictObject({ days: z.int().min(1).max(3650).optional() });
+const ProgramArgs = z.strictObject({ program: z.unknown(), replaces: z.string().min(1).optional() });
 const RecommendArgs = z.strictObject({ templateId: z.string().min(1), why: z.string() });
+const OpenArgs = z.union([z.strictObject({ screen: z.enum(SCREENS) }), z.strictObject({ workoutId: z.string().min(1) })]);
+const NameArgs = z.strictObject({ title: z.string().trim().min(1).max(60) });
+
+/* The read tools: everything Mímir knows of the data, none of it able to write. */
+// Spec: counsel.DAT-1, MIM-2
 
 const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
@@ -336,77 +470,80 @@ function newProgramId(name: string): string {
   return `${PROGRAM_PREFIX}${slug}-${Date.now().toString(36)}`;
 }
 
-function proposeProgram(data: AppData, args: z.infer<typeof ProposeArgs>, emit: (item: ChatItem) => void): string {
+/* ------------------------------- The actions ------------------------------- */
+// The only way Mímir changes the app (Spec: counsel.ACT-1). Each is a pure
+// function of the data, the same one the screens use, so a save makes the
+// change with the same checks and shows wherever programs show at once.
+
+/** A program read and checked, or every problem with it; nothing is saved either way. */
+function checkedProgram(data: AppData, args: z.infer<typeof ProgramArgs>): { template: Template } | { problems: string[] } {
   const replaces = args.replaces;
   if (replaces !== undefined && !data.programs.some((p) => p.id === replaces)) {
-    return JSON.stringify({ ok: false, problems: [`replaces: "${replaces}" is not one of the owner's saved programs`] });
+    return { problems: [`replaces: "${replaces}" is not one of the owner's saved programs`] };
   }
-  const program = args.program;
-  const named = parseAs(z.object({ name: z.string() }), program, "program");
-  const read = readProgram(program, replaces ?? newProgramId(named.ok ? named.value.name : "program"));
+  const named = parseAs(z.object({ name: z.string() }), args.program, "program");
+  const read = readProgram(args.program, replaces ?? newProgramId(named.ok ? named.value.name : "program"));
   const template = read.template;
+  // Spec: MIM-3
   const problems = template ? templateProblems(template, usableExercises(data)) : read.problems;
-  if (!template || problems.length > 0) return JSON.stringify({ ok: false, problems });
-  emit(replaces === undefined ? { kind: "program", template } : { kind: "program", template, replaces });
-  const len = templateLength(template);
-  return JSON.stringify({
-    ok: true,
-    shown: "The owner sees the program as a card with Save. Do not restate it.",
-    scheme: schemeOf(template.plan),
-    minutes: len ? Math.round(len.seconds / 60) : undefined,
-  });
+  return !template || problems.length > 0 ? { problems } : { template };
 }
 
-function recommend(data: AppData, args: z.infer<typeof RecommendArgs>, emit: (item: ChatItem) => void): string {
-  const t = templatesWith(data.programs).find((x) => x.id === args.templateId);
-  if (!t) return JSON.stringify({ ok: false, problem: `no workout with id "${args.templateId}"; call list_workouts` });
-  emit({ kind: "pick", templateId: t.id, why: args.why });
-  return JSON.stringify({ ok: true, shown: `A card for ${t.name}.` });
+/** Save a program as the owner's: all of it or, on any problem, nothing. */
+// Spec: counsel.ACT-2, counsel.ACT-4, counsel.ACT-5
+export function saveProgramAction(data: AppData, args: z.infer<typeof ProgramArgs>, now: string): { data: AppData; template: Template } | { problems: string[] } {
+  const checked = checkedProgram(data, args);
+  if ("problems" in checked) return checked;
+  return { data: withProgram(data, checked.template, now), template: checked.template };
+}
+
+/** Mark a proposed program's card saved, with the program saved, in one change. */
+export function saveCard(data: AppData, itemId: string, template: Template, now: string): AppData {
+  const next = withProgram(data, template, now);
+  return {
+    ...next,
+    mimir: {
+      ...next.mimir,
+      items: next.mimir.items.map((it) => (it.id === itemId && it.body.kind === "program" ? { ...it, body: { ...it.body, saved: true } } : it)),
+    },
+  };
 }
 
 /* -------------------------------- A turn ---------------------------------- */
 
-/** Tool rounds per owner message: enough to read, propose, fix, re-propose. */
-const MAX_STEPS = 10;
-
-/**
- * Answer one owner message. Calls `emit` for every item the owner should
- * see as it happens, and returns the messages this turn added to the
- * model's history. Throws on a gateway failure; the caller shows it in red.
- */
-export async function runTurn(
-  settings: MimirSettings,
-  data: AppData,
-  history: readonly ChatMessage[],
-  text: string,
-  emit: (item: ChatItem) => void,
-  onTool?: (name: string) => void,
-  signal?: AbortSignal,
-): Promise<ChatMessage[]> {
-  const added: ChatMessage[] = [{ role: "user", content: text }];
-  for (let step = 0; step < MAX_STEPS; step++) {
-    const reply = await complete(settings, [{ role: "system", content: systemPrompt(data) }, ...history, ...added], TOOLS, signal);
-    added.push(reply);
-    const said = reply.content?.trim();
-    if (said) emit({ kind: "mimir", text: said });
-    if (!reply.tool_calls?.length) return added;
-    for (const call of reply.tool_calls) {
-      onTool?.(call.function.name);
-      let result: string;
-      try {
-        result = runTool(call.function.name, call.function.arguments.trim() === "" ? "{}" : call.function.arguments, data, emit);
-      } catch (e) {
-        result = JSON.stringify({ ok: false, problem: `tool failed: ${errorText(e)}` });
-      }
-      added.push({ role: "tool", tool_call_id: call.id, content: result });
-    }
-  }
-  emit({ kind: "error", text: `Stopped after ${MAX_STEPS} steps` });
-  return added;
+/** What one answer can use besides the model: the data as it is now, and ways to change it. */
+export interface TurnContext {
+  settings: MimirSettings;
+  chatId: string;
+  /** The data as it is now; read before each step. */
+  read: () => AppData;
+  /** Change the data, exactly as a screen would. */
+  update: (fn: (data: AppData) => AppData) => void;
+  /** Show a screen or a workout. */
+  open: (target: { screen: Screen } | { workoutId: string }) => void;
+  onTool?: (name: string) => void;
+  signal?: AbortSignal;
+  now?: () => string;
 }
 
-/** Run a tool on its arguments' JSON, parsed by the tool's own schema first. */
-function runTool(name: string, json: string, data: AppData, emit: (item: ChatItem) => void): string {
+/** What a read tool shows in the chat, so a reopened chat shows its queries (Spec: counsel.CHT-4). */
+function queryLabel(name: string, json: string): string | null {
+  switch (name) {
+    case "get_history": {
+      const a = parseJsonAs(HistoryArgs, json);
+      return `Read the Saga · ${a.ok ? (a.value.days ?? 42) : 42} days`;
+    }
+    case "get_records": return "Read the records";
+    case "get_readiness": return "Read the watch";
+    case "list_workouts": return "Read the Hunt";
+    default: return null;
+  }
+}
+
+/** Run one tool on its arguments' JSON, parsed by the tool's own schema first. */
+function runTool(ctx: TurnContext, name: string, json: string, emit: (item: ChatItem) => void): string {
+  const data = ctx.read();
+  const now = ctx.now?.() ?? new Date().toISOString();
   const with_ = <S extends z.ZodType>(schema: S, run: (args: z.infer<S>) => string): string => {
     const args = parseJsonAs(schema, json, "arguments");
     return args.ok ? run(args.value) : JSON.stringify({ ok: false, problems: args.problems });
@@ -416,35 +553,132 @@ function runTool(name: string, json: string, data: AppData, emit: (item: ChatIte
     case "get_records": return with_(NoArgs, () => getRecords(data));
     case "get_readiness": return with_(NoArgs, () => getReadiness());
     case "list_workouts": return with_(NoArgs, () => listWorkouts(data));
-    case "propose_program": return with_(ProposeArgs, (a) => proposeProgram(data, a, emit));
-    case "recommend_workout": return with_(RecommendArgs, (a) => recommend(data, a, emit));
+    case "save_program":
+      return with_(ProgramArgs, (a) => {
+        const saved = saveProgramAction(data, a, now);
+        if ("problems" in saved) return JSON.stringify({ ok: false, saved: false, problems: saved.problems });
+        const template = saved.template;
+        ctx.update((d) => {
+          const again = saveProgramAction(d, a, now);
+          return "problems" in again ? d : again.data;
+        });
+        emit(a.replaces === undefined ? { kind: "program", template, saved: true } : { kind: "program", template, replaces: a.replaces, saved: true });
+        const len = templateLength(template);
+        return JSON.stringify({ ok: true, saved: true, id: template.id, scheme: schemeOf(template.plan), minutes: len ? Math.round(len.seconds / 60) : undefined });
+      });
+    case "propose_program":
+      return with_(ProgramArgs, (a) => {
+        const checked = checkedProgram(data, a);
+        if ("problems" in checked) return JSON.stringify({ ok: false, problems: checked.problems });
+        const template = checked.template;
+        emit(a.replaces === undefined ? { kind: "program", template } : { kind: "program", template, replaces: a.replaces });
+        const len = templateLength(template);
+        return JSON.stringify({
+          ok: true,
+          shown: "The owner sees the program as a card with Save. It is not saved until they tap it. Do not restate it.",
+          scheme: schemeOf(template.plan),
+          minutes: len ? Math.round(len.seconds / 60) : undefined,
+        });
+      });
+    case "recommend_workout":
+      return with_(RecommendArgs, (a) => {
+        const t = templatesWith(data.programs).find((x) => x.id === a.templateId);
+        if (!t) return JSON.stringify({ ok: false, problem: `no workout with id "${a.templateId}"; call list_workouts` });
+        emit({ kind: "pick", templateId: t.id, why: a.why });
+        return JSON.stringify({ ok: true, shown: `A card for ${t.name}.` });
+      });
+    // Spec: counsel.ACT-6
+    case "open":
+      return with_(OpenArgs, (a) => {
+        if ("workoutId" in a && !templatesWith(data.programs).some((t) => t.id === a.workoutId)) {
+          return JSON.stringify({ ok: false, problem: `no workout with id "${a.workoutId}"; call list_workouts` });
+        }
+        ctx.open(a);
+        return JSON.stringify({ ok: true, opened: a });
+      });
+    // Spec: counsel.CHT-8
+    case "name_chat":
+      return with_(NameArgs, (a) => {
+        ctx.update((d) => withChat(d, ctx.chatId, (c) => ({ ...c, title: a.title })));
+        return JSON.stringify({ ok: true });
+      });
     default: return JSON.stringify({ ok: false, problem: `no tool "${name}"` });
   }
 }
 
-/** What each tool is doing, as a status label. */
-export const TOOL_LABEL: Readonly<Partial<Record<string, string>>> = {
-  get_history: "Reading the Saga",
-  get_records: "Reading records",
-  get_readiness: "Reading the watch",
-  list_workouts: "Reading the library",
-  propose_program: "Checking program",
-  recommend_workout: "Picking",
-};
-
-/* ------------------------------ The live chat ------------------------------ */
-// Only the turn in flight is module state: the chat itself is AppData,
-// written through `update` like a logged set, so it reaches the database
-// and its failures show in the same red banner.
-
-export interface TurnState {
-  /** Set while a turn runs: what Mímir is doing, as a label. */
-  busy: string | null;
-  /** The last turn failed: the reason, and the message to send again. */
-  failure: { text: string; message: string } | null;
+/**
+ * Answer in a chat: the owner's new message (`text`), or, without one, carry
+ * on from where the chat's history stops (a cut-off or failed answer).
+ *
+ * Writes as it goes: the owner's message first, then each step's answer with
+ * its tool results, in one change, so the stored history is always one the
+ * model can continue from, and a stop or a cut keeps everything before it.
+ * Makes at most `MAX_STEPS` tool calls, then answers with what it found.
+ * Throws on a gateway failure; the caller shows it in red.
+ */
+// Spec: counsel.CHT-1, counsel.AGT-2, counsel.AGT-3, counsel.AGT-6
+export async function runTurn(ctx: TurnContext, text?: string): Promise<void> {
+  const { chatId } = ctx;
+  // The history as it stands, kept here as well: the store's copy lags a render behind.
+  const history = chatMessages(ctx.read(), chatId);
+  if (text !== undefined) {
+    ctx.update((d) => withMessages(withItems(d, chatId, [{ kind: "user", text }]), chatId, [{ role: "user", content: text }]));
+    history.push({ role: "user", content: text });
+  }
+  let calls = 0;
+  for (;;) {
+    const limit = calls >= MAX_STEPS;
+    const system: ChatMessage = { role: "system", content: systemPrompt(ctx.read(), ctx.settings.model) };
+    const note: ChatMessage[] = limit
+      ? [{ role: "system", content: `You have made the ${MAX_STEPS} tool calls an answer may use. Answer now with what you found.` }]
+      : [];
+    const reply = await complete(ctx.settings, [system, ...forContext(history), ...note], TOOLS, ctx.signal, limit ? "none" : "auto");
+    const added: ChatMessage[] = [reply];
+    const said = reply.content?.trim();
+    const shown: ChatItem[] = said ? [{ kind: "mimir", text: said }] : [];
+    const queries: ChatItem[] = [];
+    for (const call of limit ? [] : (reply.tool_calls ?? [])) {
+      const json = call.function.arguments.trim() === "" ? "{}" : call.function.arguments;
+      let result: string;
+      if (calls >= MAX_STEPS) {
+        result = JSON.stringify({ ok: false, problem: `not run: an answer may make ${MAX_STEPS} tool calls` });
+      } else {
+        calls++;
+        ctx.onTool?.(call.function.name);
+        const label = queryLabel(call.function.name, json);
+        if (label !== null) queries.push({ kind: "query", tool: call.function.name, label });
+        try {
+          result = runTool(ctx, call.function.name, json, (item) => { shown.push(item); });
+        } catch (e) {
+          result = JSON.stringify({ ok: false, problem: `tool failed: ${errorText(e)}` });
+        }
+      }
+      added.push({ role: "tool", tool_call_id: call.id, content: result });
+    }
+    // A reply that called tools while past the limit keeps only its words.
+    if (limit && reply.tool_calls) added[0] = { role: "assistant", content: reply.content, ...(reply.model !== undefined ? { model: reply.model } : {}) };
+    history.push(...added);
+    ctx.update((d) => withMessages(withItems(d, chatId, [...queries, ...shown]), chatId, added));
+    // No tool was called: that was the answer.
+    if (added.length === 1) return;
+  }
 }
 
-let turn: TurnState = { busy: null, failure: null };
+/* ------------------------------ The live chat ------------------------------ */
+// Only the turn in flight is module state: the chats themselves are AppData,
+// written through `update` like a logged set, so they reach the database
+// and their failures show in the same red banner.
+
+export interface TurnState {
+  /** The chat a turn is answering in, while it runs. */
+  chatId: string | null;
+  /** Set while a turn runs: what Mímir is doing, as a label. */
+  busy: string | null;
+  /** The last turn failed: the chat and the reason. Retry carries on. */
+  failure: { chatId: string; text: string } | null;
+}
+
+let turn: TurnState = { chatId: null, busy: null, failure: null };
 const turnListeners = new Set<() => void>();
 let abort: AbortController | null = null;
 
@@ -462,30 +696,56 @@ export function turnSnapshot(): TurnState {
   return turn;
 }
 
-type Update = (fn: (data: AppData) => AppData) => void;
+/** What each tool is doing, as a status label. */
+export const TOOL_LABEL: Readonly<Partial<Record<string, string>>> = {
+  get_history: "Reading the Saga",
+  get_records: "Reading records",
+  get_readiness: "Reading the watch",
+  list_workouts: "Reading the library",
+  save_program: "Saving program",
+  propose_program: "Checking program",
+  recommend_workout: "Picking",
+  open: "Opening",
+  name_chat: "Naming the chat",
+};
 
-/** Send the owner's message. Failures land in `failure`, in red, with Retry. */
-export async function send(settings: MimirSettings, data: AppData, update: Update, text: string, retry = false): Promise<void> {
-  const message = text.trim();
+/** A chat whose answer stopped before it was done, and is not running now. */
+// Spec: counsel.AGT-6
+export function cutOff(chat: Chat, state: TurnState): boolean {
+  return chat.answering && state.chatId !== chat.id;
+}
+
+type Deps = Omit<TurnContext, "chatId" | "onTool" | "signal">;
+
+/**
+ * Answer in a chat: the owner's message, or (text undefined) carry on after a
+ * cut or a failure. The chat is marked answering until the answer ends, so
+ * one the phone ends shows as cut off when the app is next opened. A failure
+ * leaves the mark: it is cut off too, and Retry carries on.
+ */
+// Spec: counsel.AGT-5, counsel.AGT-6
+export async function answer(deps: Deps, chatId: string, text?: string): Promise<void> {
+  const message = text?.trim();
   if (turn.busy !== null || message === "") return;
   const controller = new AbortController();
   abort = controller;
-  if (!retry) update((d) => withItems(d, [{ kind: "user", text: message }]));
-  setTurn({ busy: "Thinking", failure: null });
+  deps.update((d) => withChat(d, chatId, (c) => ({ ...c, answering: true })));
+  setTurn({ chatId, busy: "Thinking", failure: null });
   try {
-    const added = await runTurn(
-      settings,
-      data,
-      data.mimir.messages.map((m) => m.body),
+    await runTurn(
+      { ...deps, chatId, signal: controller.signal, onTool: (tool) => { setTurn({ busy: TOOL_LABEL[tool] ?? "Thinking" }); } },
       message,
-      (item) => { update((d) => withItems(d, [item])); },
-      (tool) => { setTurn({ busy: TOOL_LABEL[tool] ?? "Thinking" }); },
-      controller.signal,
     );
-    update((d) => withMessages(d, added));
-    setTurn({ busy: null });
+    deps.update((d) => withChat(d, chatId, (c) => ({ ...c, answering: false })));
+    setTurn({ chatId: null, busy: null });
   } catch (e) {
-    setTurn({ busy: null, failure: controller.signal.aborted ? null : { text: errorText(e), message } });
+    if (controller.signal.aborted) {
+      // Stopped by the owner: what was written and saved stays (Spec: counsel.AGT-2).
+      deps.update((d) => withChat(d, chatId, (c) => ({ ...c, answering: false })));
+      setTurn({ chatId: null, busy: null });
+    } else {
+      setTurn({ chatId: null, busy: null, failure: { chatId, text: errorText(e) } });
+    }
   } finally {
     abort = null;
   }
@@ -495,21 +755,9 @@ export function stop(): void {
   abort?.abort();
 }
 
-/** Save a proposed program and mark its card saved, in one update. */
-export function saveFromChat(update: Update, itemId: string, template: Template): void {
-  update((d) => {
-    const next = withProgram(d, template, new Date().toISOString());
-    return {
-      ...next,
-      mimir: {
-        ...next.mimir,
-        items: next.mimir.items.map((it) => (it.id === itemId && it.body.kind === "program" ? { ...it, body: { ...it.body, saved: true } } : it)),
-      },
-    };
-  });
+/** Leave a cut-off answer as it is, without carrying on. */
+export function dismissCut(update: (fn: (data: AppData) => AppData) => void, chatId: string): void {
+  update((d) => withChat(d, chatId, (c) => ({ ...c, answering: false })));
+  if (turn.failure?.chatId === chatId) setTurn({ failure: null });
 }
 
-export function clearChat(update: Update): void {
-  if (turn.busy !== null) return;
-  update((d) => ({ ...d, mimir: { items: [], messages: [] } }));
-}

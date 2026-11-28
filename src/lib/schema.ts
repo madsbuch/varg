@@ -271,6 +271,8 @@ export const ChatMessageSchema = z.discriminatedUnion("role", [
     role: z.literal("assistant"),
     content: text.nullable(),
     tool_calls: z.array(ToolCallSchema).optional(),
+    /** The OpenRouter model that wrote it; never sent back (Spec: counsel.CHT-6). */
+    model: id.optional(),
   }),
   z.strictObject({ role: z.literal("tool"), tool_call_id: id, content: text }),
 ]);
@@ -281,6 +283,8 @@ export const ChatItemSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("mimir"), text }),
   z.strictObject({ kind: z.literal("error"), text }),
   z.strictObject({ kind: z.literal("pick"), templateId: id, why: text }),
+  /** Something Mímir read, as a label (Spec: counsel.CHT-4). */
+  z.strictObject({ kind: z.literal("query"), tool: id, label: text }),
   z.strictObject({
     kind: z.literal("program"),
     template: TemplateSchema,
@@ -289,10 +293,17 @@ export const ChatItemSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 
-/** A stored chat row: its id, its place in the order, what it holds. */
+/** A stored chat row: its id, its chat, its place in the order, what it holds. */
 export function chatEntrySchema<T extends z.ZodType>(body: T) {
-  return z.strictObject({ id, seq: z.int(), body });
+  return z.strictObject({ id, chatId: id, seq: z.int(), body });
 }
+
+/**
+ * One conversation with Mímir (Spec: counsel.CHT-1). `title` is empty until
+ * Mímir names it; `answering` is set while an answer is being written, so one
+ * still set at launch was cut off.
+ */
+export const ChatSchema = z.strictObject({ id, title: text, createdAt: id, answering: z.boolean() });
 export const ChatItemEntrySchema = chatEntrySchema(ChatItemSchema);
 export const ChatMessageEntrySchema = chatEntrySchema(ChatMessageSchema);
 
@@ -307,6 +318,7 @@ export const SnapshotSchema = z.strictObject({
   sessions: z.array(z.unknown()),
   prs: z.array(z.unknown()),
   programs: z.array(z.unknown()),
+  mimirChats: z.array(z.unknown()),
   mimirItems: z.array(z.unknown()),
   mimirMessages: z.array(z.unknown()),
   problems: z.array(text),

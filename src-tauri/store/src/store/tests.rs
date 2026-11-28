@@ -61,13 +61,13 @@ fn fresh_database_records_the_versions_drizzle_files_map_to() {
     for (_, v) in DRIZZLE_TO_DIESEL {
         assert!(versions.iter().any(|x| x == v), "migration {v} not recorded: {versions:?}");
     }
-    assert_eq!(versions.len(), 4);
+    assert_eq!(versions.len(), 5);
 }
 
 #[test]
 fn schema_matches_migrations() {
     let store = Store::open_in_memory().expect("open");
-    let expect: [(&str, &[&str]); 10] = [
+    let expect: [(&str, &[&str]); 11] = [
         ("exercises", &["id", "name", "category", "metric", "muscles", "built_in"]),
         ("personal_records", &["id", "exercise_id", "kind", "value", "reps", "date", "session_id", "note", "manual"]),
         ("session_entries", &["id", "session_id", "exercise_id", "position", "note"]),
@@ -75,8 +75,9 @@ fn schema_matches_migrations() {
         ("settings", &["key", "value"]),
         ("workout_sets", &["id", "entry_id", "session_id", "position", "weight", "reps", "seconds", "meters", "rpe", "done"]),
         ("programs", &["id", "template", "saved_at"]),
-        ("mimir_items", &["id", "seq", "body"]),
-        ("mimir_messages", &["id", "seq", "body"]),
+        ("mimir_items", &["id", "seq", "body", "chat_id"]),
+        ("mimir_messages", &["id", "seq", "body", "chat_id"]),
+        ("mimir_chats", &["id", "title", "created_at", "answering"]),
         ("blobs", &["store", "key", "title", "mime", "created_at", "bytes"]),
     ];
     store
@@ -100,6 +101,7 @@ fn schema_matches_migrations() {
             programs::table.select(ProgramRow::as_select()).load(c)?;
             mimir_items::table.select(ItemRow::as_select()).load(c)?;
             mimir_messages::table.select(MessageRow::as_select()).load(c)?;
+            mimir_chats::table.select(ChatRow::as_select()).load(c)?;
             blobs::table.select(BlobRow::as_select()).load(c)?;
             Ok(())
         })
@@ -237,17 +239,71 @@ fn unreadable_rows_are_named_not_dropped_quietly() {
 #[test]
 fn mimir_rows_keep_their_order() {
     let store = Store::open_in_memory().expect("open");
-    let row = |id: &str, seq: i32, text: &str| ChatEntry { id: id.into(), seq, body: ChatItem::User { text: text.into() } };
-    store.save_chat_item(&row("b", 2, "second")).expect("b");
-    store.save_chat_item(&row("a", 1, "first")).expect("a");
-    store
-        .save_chat_message(&ChatEntry { id: "m".into(), seq: 1, body: ChatMessage::Assistant { content: None, tool_calls: None } })
-        .expect("m");
+    let chat = |id: &str| Chat { id: id.into(), title: String::new(), created_at: "now".into(), answering: false };
+    store.save_chat(&chat("c1")).expect("c1");
+    store.save_chat(&chat("c2")).expect("c2");
+    let row = |id: &str, chat: &str, seq: i32, text: &str| ChatEntry {
+        id: id.into(),
+        chat_id: chat.into(),
+        seq,
+        body: ChatItem::User { text: text.into() },
+    };
+    store.save_chat_item(&row("b", "c1", 2, "second")).expect("b");
+    store.save_chat_item(&row("a", "c1", 1, "first")).expect("a");
+    store.save_chat_item(&row("z", "c2", 1, "other chat")).expect("z");
+    let answer = ChatMessage::Assistant { content: None, tool_calls: None, model: Some("m/x".into()) };
+    store.save_chat_message(&ChatEntry { id: "m".into(), chat_id: "c1".into(), seq: 1, body: answer.clone() }).expect("m");
     let snap = store.load().expect("load");
-    assert_eq!(snap.mimir_items, vec![row("a", 1, "first"), row("b", 2, "second")]);
-    assert_eq!(snap.mimir_messages.len(), 1);
+    assert_eq!(snap.mimir_chats.len(), 2);
+    assert_eq!(snap.mimir_items[..2], [row("a", "c1", 1, "first"), row("b", "c1", 2, "second")]);
+    assert_eq!(snap.mimir_messages[0].body, answer, "the model that wrote it is kept");
     store.delete_chat_item("a").expect("delete");
-    assert_eq!(store.load().expect("load").mimir_items.len(), 1);
+    assert_eq!(store.load().expect("load").mimir_items.len(), 2);
+}
+
+// Spec: counsel.CHT-5
+#[test]
+fn deleting_a_chat_deletes_all_of_it_and_nothing_else() {
+    let store = Store::open_in_memory().expect("open");
+    for id in ["c1", "c2"] {
+        store.save_chat(&Chat { id: id.into(), title: id.into(), created_at: "now".into(), answering: false }).expect("chat");
+        store
+            .save_chat_item(&ChatEntry { id: format!("i-{id}"), chat_id: id.into(), seq: 1, body: ChatItem::User { text: "x".into() } })
+            .expect("item");
+        store
+            .save_chat_message(&ChatEntry { id: format!("m-{id}"), chat_id: id.into(), seq: 1, body: ChatMessage::User { content: "x".into() } })
+            .expect("message");
+    }
+    store.delete_chat("c1").expect("delete");
+    let snap = store.load().expect("load");
+    assert_eq!(snap.mimir_chats.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), ["c2"]);
+    assert_eq!(snap.mimir_items.iter().map(|r| r.chat_id.as_str()).collect::<Vec<_>>(), ["c2"]);
+    assert_eq!(snap.mimir_messages.iter().map(|r| r.chat_id.as_str()).collect::<Vec<_>>(), ["c2"]);
+}
+
+/// The single conversation from before chats becomes the first chat.
+#[test]
+fn the_old_conversation_becomes_the_first_chat() {
+    let path = temp_db("one-conversation");
+    {
+        let mut c = SqliteConnection::establish(path.to_str().expect("utf8")).expect("raw open");
+        // Every migration before chats, then the old conversation's rows.
+        for _ in 0..4 {
+            c.run_next_migration(MIGRATIONS).expect("migration");
+        }
+        diesel::sql_query(r#"INSERT INTO mimir_items VALUES ('i', 1, '{"kind":"user","text":"hi"}')"#).execute(&mut c).expect("item");
+        diesel::sql_query(r#"INSERT INTO mimir_messages VALUES ('m', 1, '{"role":"user","content":"hi"}')"#).execute(&mut c).expect("message");
+    }
+    let snap = Store::open(&path).expect("open").load().expect("load");
+    assert_eq!(snap.mimir_chats.len(), 1);
+    let first = &snap.mimir_chats[0];
+    assert_eq!((first.id.as_str(), first.title.as_str(), first.answering), ("chat-first", "", false));
+    assert_eq!(snap.mimir_items[0].chat_id, "chat-first");
+    assert_eq!(snap.mimir_messages[0].chat_id, "chat-first");
+
+    // A phone that never talked to Mímir gets no empty chat.
+    let fresh = Store::open_in_memory().expect("open").load().expect("load");
+    assert!(fresh.mimir_chats.is_empty());
 }
 
 #[test]
@@ -302,6 +358,9 @@ fn wire_fixture_decodes_and_round_trips() {
     store.replace_prs(&sent.prs).expect("prs");
     for p in &sent.programs {
         store.save_program(p).expect("program");
+    }
+    for chat in &sent.mimir_chats {
+        store.save_chat(chat).expect("chat");
     }
     for r in &sent.mimir_items {
         store.save_chat_item(r).expect("item");
@@ -365,7 +424,7 @@ fn old_shape_programs_and_cards_are_converted_once() {
         .with(|c| {
             diesel::sql_query(format!("INSERT INTO programs VALUES ('mimir-old', '{old}', 'a')")).execute(c)?;
             diesel::sql_query(format!("INSERT INTO programs VALUES ('mimir-heavy', '{logged}', 'b')")).execute(c)?;
-            diesel::sql_query(format!("INSERT INTO mimir_items VALUES ('i', 1, '{card}')")).execute(c)?;
+            diesel::sql_query(format!("INSERT INTO mimir_items (id, seq, body) VALUES ('i', 1, '{card}')")).execute(c)?;
             Ok(())
         })
         .expect("seed");

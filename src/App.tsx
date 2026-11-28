@@ -37,6 +37,7 @@ const TABS: { id: Tab; label: string; Icon: typeof IconHome }[] = [
   { id: "home", label: "Den", Icon: IconHome },
   { id: "train", label: "Hunt", Icon: IconDumbbell },
   { id: "history", label: "Saga", Icon: IconScroll },
+  // Spec: MIM-1
   { id: "mimir", label: "Mímir", Icon: IconWell },
   { id: "library", label: "Fræði", Icon: IconBook },
   { id: "settings", label: "Skipan", Icon: IconGear },

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://raw.githubusercontent.com/madsbuch/better-github/main/schema/spec.schema.json",
+  "title": "Varg",
+  "summary": "A rugged, offline-first workout tracker for one athlete, on Android.",
+  "description": "Varg runs guided workouts, logs strength sessions and rides, and keeps the records. Its programs are written by an agent, never in a form: an agent changing the code, or Mímir, the trainer in the app.",
+  "imports": [
+    {
+      "id": "counsel",
+      "at": "counsel",
+      "from": "madsbuch/spec-repo",
+      "commit": "3aacc3d59fe751185ac3a10dd26335cc1e5ea51e",
+      "tree": "7feeac87483004e71586a043ac5873e349effc1b",
+      "order": 1,
+      "values": [
+        {
+          "id": "counsel.profession",
+          "value": "Mímir",
+          "reason": "In Varg, Mímir is the trainer's title, the keeper of the well of knowledge, not a person's name."
+        },
+        {
+          "id": "counsel.purpose",
+          "value": "Varg is a workout tracker for one athlete: guided workouts, logged strength sessions, indoor rides, records, and the programs the trainer writes with him.",
+          "reason": "Varg's own purpose."
+        }
+      ]
+    }
+  ]
+}

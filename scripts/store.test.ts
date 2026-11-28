@@ -34,9 +34,9 @@ import {
   SideSchema,
   TemplateSchema,
 } from "../src/lib/schema";
-import { chatWire, exerciseWire, programWire, prWire, sessionWire } from "../src/db/rust";
-import { readSnapshot } from "../src/db/read";
-import type { ChatItem, ChatMessage, Session } from "../src/types";
+import { chatRowWire, chatWire, exerciseWire, programWire, prWire, sessionWire } from "../src/db/rust";
+import { readDataBlob, readSnapshot } from "../src/db/read";
+import type { Chat, ChatItem, ChatMessage, Session } from "../src/types";
 import { must } from "./must";
 
 /** A value as it comes back from JSON: undefined fields gone. */
@@ -90,15 +90,20 @@ const items: ChatItem[] = [
   { kind: "mimir", text: "Building it." },
   { kind: "error", text: "Stopped after 10 steps" },
   { kind: "pick", templateId: "tpl-varg-18", why: "Fresh legs." },
+  { kind: "query", tool: "get_history", label: "Read the Saga · 42 days" },
   { kind: "program", template: { ...emomTpl, id: "mimir-x" }, saved: true },
   { kind: "program", template: { ...emomTpl, id: "mimir-y" }, replaces: "mimir-x" },
 ];
 const messages: ChatMessage[] = [
   { role: "system", content: "You are Mímir." },
   { role: "user", content: "What should I train today?" },
-  { role: "assistant", content: null, tool_calls: [{ id: "c1", type: "function", function: { name: "get_history", arguments: "{}" } }] },
+  { role: "assistant", content: null, tool_calls: [{ id: "c1", type: "function", function: { name: "get_history", arguments: "{}" } }], model: "anthropic/claude-sonnet-5.5" },
   { role: "tool", tool_call_id: "c1", content: "{\"days\":42}" },
   { role: "assistant", content: "Varg 18 today." },
+];
+const chats: Chat[] = [
+  { id: "chat-a", title: "", createdAt: "2026-11-27T08:00:00.000Z", answering: false },
+  { id: "chat-b", title: "Leg day", createdAt: "2026-11-28T08:00:00.000Z", answering: true },
 ];
 
 // Every built-in as a program: every plan kind and every optional field
@@ -108,8 +113,9 @@ const wire = json({
   sessions: [sessionWire(session)],
   prs: [prWire({ id: "p", exerciseId: "ex-push-up", kind: "1rm", value: 100.5, reps: 5, date: "2026-11-01", manual: true })],
   programs: seedTemplates().map((t) => programWire({ id: t.id, template: t, savedAt: "2026-11-17" })),
-  mimirItems: items.map((body, i) => chatWire({ id: `i${i}`, seq: i + 1, body })),
-  mimirMessages: messages.map((body, i) => chatWire({ id: `m${i}`, seq: i + 1, body })),
+  mimirChats: chats.map(chatRowWire),
+  mimirItems: items.map((body, i) => chatWire({ id: `i${i}`, chatId: i < 3 ? "chat-a" : "chat-b", seq: i + 1, body })),
+  mimirMessages: messages.map((body, i) => chatWire({ id: `m${i}`, chatId: "chat-a", seq: i + 1, body })),
   problems: [],
 });
 
@@ -141,6 +147,21 @@ describe("the bridge", () => {
     expect(data.programs.length).toBe(seedTemplates().length);
     for (const it of items) expect(parseAs(ChatItemSchema, json(it)).ok).toBe(true);
     for (const m of messages) expect(parseAs(ChatMessageSchema, json(m)).ok).toBe(true);
+    expect(data.mimir.chats).toEqual(chats);
+    expect(data.mimir.items.map((r) => r.chatId)).toEqual(items.map((_, i) => (i < 3 ? "chat-a" : "chat-b")));
+  });
+
+  test("a blob from before chats puts its one conversation in the first chat", () => {
+    const old = readDataBlob({
+      exercises: [],
+      sessions: [],
+      prs: [],
+      mimir: { items: [{ id: "i", seq: 1, body: { kind: "user", text: "hi" } }], messages: [{ id: "m", seq: 1, body: { role: "user", content: "hi" } }] },
+    });
+    expect(old.problems).toEqual([]);
+    expect(old.data.mimir.chats.map((c) => c.id)).toEqual(["chat-first"]);
+    expect(old.data.mimir.items[0]?.chatId).toBe("chat-first");
+    expect(old.data.mimir.messages[0]?.chatId).toBe("chat-first");
   });
 
   test("an unreadable row is named; the rest loads", () => {

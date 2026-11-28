@@ -40,7 +40,7 @@ import { loadTheme, saveTheme, type ThemeChoice } from "../lib/theme";
 import { loadGarminKey, saveGarminKey, setFollowFtp, syncGarmin, useGarmin } from "../lib/garmin";
 import { formatDate, formatRelative, parseWhole } from "../lib/units";
 import { IconCheck } from "../components/icons";
-import { DEFAULT_MODEL, listModels, loadMimirSettings, saveMimirSettings } from "../lib/openrouter";
+import { checkKey, listModels, loadMimirSettings, saveMimirSettings, searchModels } from "../lib/openrouter";
 import type { ModelInfo } from "../lib/openrouter";
 import { errorText } from "../lib/http";
 
@@ -145,19 +145,39 @@ export default function Settings() {
 }
 
 /**
- * Mímir, the trainer: the OpenRouter key and the model it thinks with.
- * Any OpenRouter model that can call tools; the list comes from
- * OpenRouter itself, so new models show up without a release.
+ * Mímir, the trainer: the owner's OpenRouter key and the model it thinks with
+ * (Spec: counsel.SET-1 to counsel.SET-6). The list is OpenRouter's own,
+ * complete, so new models show up without a release; one that cannot call
+ * tools is marked, since Mímir works through tools.
  */
+type KeyCheck = { state: "checking" } | { state: "ok"; label: string | undefined } | { state: "bad"; why: string };
+
 function MimirSetting() {
   const [saved, setSaved] = useState(loadMimirSettings);
   const [key, setKey] = useState(saved.apiKey);
-  const [model, setModel] = useState(saved.model);
+  const [check, setCheck] = useState<KeyCheck | null>(null);
   const [models, setModels] = useState<ModelInfo[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const dirty = key.trim() !== saved.apiKey || model.trim() !== saved.model;
+  const [query, setQuery] = useState("");
+  const keyDirty = key.trim() !== saved.apiKey;
 
+  // Spec: counsel.SET-2
+  const verify = (apiKey: string) => {
+    setCheck({ state: "checking" });
+    void checkKey(apiKey).then((r) => { setCheck(r.ok ? { state: "ok", label: r.label } : { state: "bad", why: r.why }); });
+  };
+  const saveKey = () => {
+    saveMimirSettings({ ...loadMimirSettings(), apiKey: key });
+    setSaved(loadMimirSettings());
+    if (key.trim() !== "") verify(key);
+    else setCheck(null);
+  };
+  const pick = (model: string) => {
+    saveMimirSettings({ ...loadMimirSettings(), model });
+    setSaved(loadMimirSettings());
+  };
+  // Spec: counsel.SET-6 (a failed load says why; the chosen model is never touched by it)
   const load = () => {
     setLoading(true);
     setProblem(null);
@@ -166,73 +186,78 @@ function MimirSetting() {
       .catch((e: unknown) => { setProblem(errorText(e)); })
       .finally(() => { setLoading(false); });
   };
-  const known = models?.find((m) => m.id === model.trim());
+  const shown = useMemo(() => (models ? searchModels(models, query) : []), [models, query]);
+  const chosen = models?.find((m) => m.id === saved.model);
+  const price = (n: number | undefined) => (n === undefined ? "?" : `$${n < 10 ? n.toFixed(2) : n.toFixed(0)}`);
 
   return (
     <>
       <div className="section-label">Mímir · trainer</div>
       <div className="card">
         <div className="muted" style={{ fontSize: 13, marginBottom: 10 }}>
-          Mímir sets up programs with you and recommends workouts from your
-          history, records and watch. It thinks through OpenRouter: your key,
-          your choice of model.
+          Your OpenRouter key, your choice of model.
         </div>
+        {/* Spec: counsel.SET-1 */}
         <Field label="OpenRouter API key">
           <input
             spellCheck={false}
             autoComplete="off"
             value={key}
             placeholder="sk-or-…"
-            onChange={(e) => { setKey(e.target.value); }}
+            onChange={(e) => { setKey(e.target.value); setCheck(null); }}
           />
         </Field>
-        <Field label="Model">
-          <input
-            spellCheck={false}
-            autoComplete="off"
-            list="mimir-models"
-            value={model}
-            placeholder={DEFAULT_MODEL}
-            onChange={(e) => { setModel(e.target.value); }}
-          />
-          {models && (
-            <datalist id="mimir-models">
-              {models.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-            </datalist>
-          )}
-        </Field>
-        {models && (
-          <Field label={`${models.length} models with tools`}>
-            <select value={known ? model.trim() : ""} onChange={(e) => { if (e.target.value) setModel(e.target.value); }}>
-              {!known && <option value="">Pick a model</option>}
-              {models.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.id}{m.promptPerM === undefined ? "" : ` · $${m.promptPerM.toFixed(2)}/M`}
-                </option>
-              ))}
-            </select>
-          </Field>
-        )}
-        {models && model.trim() && !known && (
-          <div style={{ color: "var(--danger)", fontSize: 13, marginBottom: 8 }}>Not an OpenRouter model with tools</div>
-        )}
         <div className="btn-row">
-          <button
-            className="btn primary"
-            disabled={!dirty}
-            onClick={() => {
-              saveMimirSettings({ apiKey: key, model });
-              setSaved(loadMimirSettings());
-              setModel(loadMimirSettings().model);
-            }}
-          >
-            Save
-          </button>
-          <button className="btn ghost" disabled={loading} onClick={load}>
-            {loading ? "Loading…" : models ? "Reload models" : "Load models"}
+          <button className="btn primary" disabled={!keyDirty} onClick={saveKey}>Save key</button>
+          <button className="btn ghost" disabled={saved.apiKey === "" || keyDirty || check?.state === "checking"} onClick={() => { verify(saved.apiKey); }}>
+            Check key
           </button>
         </div>
-        {problem && <div style={{ color: "var(--danger)", fontSize: 13, marginTop: 8 }}>{problem}</div>}
+        {check?.state === "checking" && <div className="muted" style={{ fontSize: 13, marginTop: 8 }}>Checking…</div>}
+        {check?.state === "ok" && <div style={{ color: "var(--accent)", fontSize: 13, marginTop: 8 }}>Key accepted{check.label ? ` · ${check.label}` : ""}</div>}
+        {check?.state === "bad" && <div style={{ color: "var(--danger)", fontSize: 13, marginTop: 8 }}>{check.why}</div>}
+
+        {/* Spec: counsel.SET-3, counsel.SET-4, counsel.SET-5 */}
+        <div className="section-label" style={{ marginTop: 14 }}>Model</div>
+        <div style={{ fontSize: 13, marginBottom: 8 }}>
+          {saved.model === "" ? (
+            <span style={{ color: "var(--danger)" }}>No model chosen</span>
+          ) : (
+            <>
+              <strong>{chosen ? `${chosen.provider} · ${chosen.name}` : saved.model}</strong>
+              {chosen && <span className="muted"> · {price(chosen.inPerM)} in · {price(chosen.outPerM)} out per M tokens</span>}
+              {chosen && !chosen.tools && <div style={{ color: "var(--danger)" }}>No tool calls · Mímir cannot work</div>}
+            </>
+          )}
+        </div>
+        <button className="btn ghost" disabled={loading} onClick={load}>
+          {loading ? "Loading…" : models ? "Reload models" : "Load models"}
+        </button>
+        {problem && <div style={{ color: "var(--danger)", fontSize: 13, marginTop: 8 }}>Model list · {problem}</div>}
+        {models && (
+          <>
+            <Field label={`${shown.length} of ${models.length} models`}>
+              <input type="search" spellCheck={false} autoComplete="off" value={query} placeholder="Search name or provider" onChange={(e) => { setQuery(e.target.value); }} />
+            </Field>
+            <div className="model-list" role="listbox" aria-label="Models">
+              {shown.map((m) => (
+                <button
+                  key={m.id}
+                  role="option"
+                  aria-selected={m.id === saved.model}
+                  className={`model-row ${m.id === saved.model ? "on" : ""}`}
+                  onClick={() => { pick(m.id); }}
+                >
+                  <span className="model-name">{m.name}</span>
+                  <span className="muted model-meta">
+                    {m.provider} · {price(m.inPerM)} in · {price(m.outPerM)} out /M
+                    {!m.tools && <span style={{ color: "var(--danger)" }}> · no tools</span>}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
       </div>
     </>
   );

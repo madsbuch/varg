@@ -162,10 +162,41 @@ should shape what you build:
 Mímir (the Mímir tab, [`src/lib/mimir.ts`](src/lib/mimir.ts),
 [`src/views/Mimir.tsx`](src/views/Mimir.tsx)) is a chat with an LLM through
 OpenRouter ([`src/lib/openrouter.ts`](src/lib/openrouter.ts); key and model in
-Skipan → Mímir, any OpenRouter model that calls tools). It does two jobs:
+Skipan → Mímir: the owner's own key, any OpenRouter model that calls
+tools, chosen from OpenRouter's full list, no default). It does two jobs:
 set up programs with the owner, and recommend workouts from the history,
-records, Garmin readiness and the library. Its tools only read, and show
-cards; saving a program is always the owner's tap.
+records, Garmin readiness and the library.
+
+Mímir is Varg's adoption of **Counsel**, a shared spec part from
+[madsbuch/spec-repo](https://github.com/madsbuch/spec-repo), copied into
+[`.spec/counsel`](.spec/counsel) and recorded in `.spec/index.json`
+(`imports`: the commit, git's tree id, and the values Varg sets: the
+profession is "Mímir"). Varg's own decisions about it are in
+[`.spec/mimir.json`](.spec/mimir.json). Code that meets a requirement cites
+it (`// Spec: counsel.ACT-4`); `scripts/spec.test.ts` fails on an edited
+copy or a citation of an id the spec lacks, and `scripts/counsel.test.ts`
+on a constant that drifts from its named value (`MAX_STEPS` is
+`counsel.max-steps`). Never edit `.spec/counsel` by hand: change it in
+spec-repo, then `node ../spec-repo/scripts/import.mjs counsel` from here,
+and reconcile what changed.
+
+- **Reading and changing.** Mímir reads through read tools that cannot
+  write (no SQL). It changes the app only through its actions in
+  `mimir.ts`, which are the same pure functions the screens use
+  (`withProgram`): a program the owner asked for is saved at once
+  (`save_program`); one Mímir thinks of itself is a card with Save
+  (`propose_program`) and waits for the owner's tap. `open` shows a screen
+  or a workout.
+- **Chats.** Each conversation is a chat of its own (`AppData.mimir.chats`;
+  items and messages carry their `chatId`); the model sees only that chat's
+  messages. Every message, tool call and result is kept, with the model
+  that wrote each answer; only what is *sent* is trimmed. A turn writes as
+  it goes (each step's answer with its tool results in one change), so a
+  Stop keeps what was done and the stored history is always one the model
+  can continue from. A chat is marked `answering` while an answer runs:
+  still marked at launch, or after a failure, it shows as cut off with
+  Continue. At most `MAX_STEPS` tool calls per answer, then it answers with
+  what it found.
 
 - **One rulebook.** Every template rule lives in
   [`src/lib/template-check.ts`](src/lib/template-check.ts) (`templateProblems`).
@@ -185,8 +216,9 @@ cards; saving a program is always the owner's tap.
 - **Storage.** Saved programs are `Template`s in the training data
   (`AppData.programs`, the store's `programs` table, decoded strictly on
   every load), ids starting `mimir-` (built-ins never do: check:content).
-  The chat is there too (`AppData.mimir`), so it survives a restart and its
-  writes fail in the same red banner as a logged set. See
+  The chats are there too (`AppData.mimir`, the `mimir_chats`,
+  `mimir_items` and `mimir_messages` tables), so they survive a restart and
+  their writes fail in the same red banner as a logged set. See
   [`src/lib/programs.ts`](src/lib/programs.ts). Everything that looks a template up by id
   goes through `allTemplates()` / `templateById()` there, not
   `seedTemplates()`, so a program gets its music, voice lines and session

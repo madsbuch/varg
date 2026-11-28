@@ -34,6 +34,8 @@ export interface SaveFailure {
 interface AppContextValue {
   data: AppData;
   update: (fn: (data: AppData) => AppData) => void;
+  /** The data as it is now, for work outside render (Mímir's tools). Never call during render. */
+  read: () => AppData;
   saveFailure: SaveFailure | null;
   /** Stored rows that could not be read at launch, each with why. */
   loadProblems: string[];
@@ -185,14 +187,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setData((prev) => (prev ? fn(prev) : prev));
   }, []);
 
+  const read = useCallback((): AppData => {
+    const d = latest.current;
+    if (!d) throw new Error("the training data is not loaded");
+    return d;
+  }, []);
+
   const saveFailure = useMemo<SaveFailure | null>(
     () => (failure ? { ...failure, retry: retryNow } : null),
     [failure, retryNow],
   );
 
   const value = useMemo(
-    () => (data ? { data, update, saveFailure, loadProblems } : null),
-    [data, update, saveFailure, loadProblems],
+    () => (data ? { data, update, read, saveFailure, loadProblems } : null),
+    [data, update, read, saveFailure, loadProblems],
   );
 
   // The database could not be opened. Say so — an infinite splash on a

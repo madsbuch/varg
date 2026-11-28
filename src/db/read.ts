@@ -8,6 +8,7 @@ import { z } from "zod";
 import type { AppData } from "../types";
 import {
   ChatItemEntrySchema,
+  ChatSchema,
   ChatMessageEntrySchema,
   ExerciseSchema,
   parseAs,
@@ -29,7 +30,7 @@ export function each<S extends z.ZodType>(rows: readonly unknown[], schema: S, p
   return out;
 }
 
-const emptyData = (): AppData => ({ version: 1, exercises: [], sessions: [], prs: [], programs: [], mimir: { items: [], messages: [] } });
+const emptyData = (): AppData => ({ version: 1, exercises: [], sessions: [], prs: [], programs: [], mimir: { chats: [], items: [], messages: [] } });
 
 /** What `store_load` sends: the snapshot, every row read on its own. */
 export function readSnapshot(raw: unknown): Loaded {
@@ -44,6 +45,7 @@ export function readSnapshot(raw: unknown): Loaded {
     prs: each(s.prs, PersonalRecordSchema, "prs", problems),
     programs: each(s.programs, SavedProgramSchema, "programs", problems),
     mimir: {
+      chats: each(s.mimirChats, ChatSchema, "mimirChats", problems),
       items: each(s.mimirItems, ChatItemEntrySchema, "mimirItems", problems),
       messages: each(s.mimirMessages, ChatMessageEntrySchema, "mimirMessages", problems),
     },
@@ -60,8 +62,20 @@ const DataBlobSchema = z.object({
   sessions: z.array(z.unknown()),
   prs: z.array(z.unknown()),
   programs: z.array(z.unknown()).optional(),
-  mimir: z.object({ items: z.array(z.unknown()), messages: z.array(z.unknown()) }).optional(),
+  mimir: z
+    .object({ chats: z.array(z.unknown()).optional(), items: z.array(z.unknown()), messages: z.array(z.unknown()) })
+    .optional(),
 });
+
+/** The one conversation a blob held before chats: it becomes the first chat, as in the Rust migration. */
+const FIRST_CHAT = "chat-first";
+const OldRowSchema = z.strictObject({ id: z.string(), seq: z.number(), body: z.unknown() });
+function intoFirstChat(rows: unknown[]): unknown[] {
+  return rows.map((row) => {
+    const old = parseAs(OldRowSchema, row);
+    return old.ok ? { ...old.value, chatId: FIRST_CHAT } : row;
+  });
+}
 
 export function readDataBlob(raw: unknown): Loaded {
   const blob = parseAs(DataBlobSchema, raw, "data");
@@ -74,10 +88,20 @@ export function readDataBlob(raw: unknown): Loaded {
     sessions: each(b.sessions, SessionSchema, "sessions", problems),
     prs: each(b.prs, PersonalRecordSchema, "prs", problems),
     programs: each(b.programs ?? [], SavedProgramSchema, "programs", problems),
-    mimir: {
-      items: each(b.mimir?.items ?? [], ChatItemEntrySchema, "mimir.items", problems),
-      messages: each(b.mimir?.messages ?? [], ChatMessageEntrySchema, "mimir.messages", problems),
-    },
+    mimir: { chats: [], items: [], messages: [] },
   };
+  const m = b.mimir;
+  if (m !== undefined) {
+    const old = m.chats === undefined;
+    const items = old ? intoFirstChat(m.items) : m.items;
+    const messages = old ? intoFirstChat(m.messages) : m.messages;
+    data.mimir = {
+      chats: old
+        ? items.length + messages.length > 0 ? [{ id: FIRST_CHAT, title: "", createdAt: new Date().toISOString(), answering: false }] : []
+        : each(m.chats ?? [], ChatSchema, "mimir.chats", problems),
+      items: each(items, ChatItemEntrySchema, "mimir.items", problems),
+      messages: each(messages, ChatMessageEntrySchema, "mimir.messages", problems),
+    };
+  }
   return { data, problems };
 }

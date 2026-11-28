@@ -8,6 +8,7 @@ import type { z } from "zod";
 import type {
   CategorySchema,
   ChatItemSchema,
+  ChatSchema,
   ChatMessageSchema,
   EmomStationSchema,
   EmomWarmupSchema,
@@ -107,14 +108,20 @@ export type ChatMessage = z.infer<typeof ChatMessageSchema>;
 /** What the owner sees in the chat. */
 export type ChatItem = z.infer<typeof ChatItemSchema>;
 
-/** A stored chat row: its id, its place in the order, and what it holds. */
+/** A stored chat row: its id, its chat, its place in the order, and what it holds. */
 export interface ChatEntry<T> {
   id: string;
+  chatId: string;
   seq: number;
   body: T;
 }
 
-export interface MimirChat {
+/** One conversation with Mímir. */
+export type Chat = z.infer<typeof ChatSchema>;
+
+/** Every chat with Mímir, and every row of each, flat (rows name their chat). */
+export interface MimirChats {
+  chats: Chat[];
   items: ChatEntry<ChatItem>[];
   messages: ChatEntry<ChatMessage>[];
 }
@@ -127,6 +134,6 @@ export interface AppData {
   prs: PersonalRecord[];
   /** Programs Mímir wrote with the owner (lib/programs.ts). */
   programs: SavedProgram[];
-  /** The conversation with Mímir. */
-  mimir: MimirChat;
+  /** The conversations with Mímir. */
+  mimir: MimirChats;
 }

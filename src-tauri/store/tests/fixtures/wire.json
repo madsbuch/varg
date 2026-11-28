@@ -3651,9 +3651,24 @@
       "savedAt": "2026-11-17"
     }
   ],
+  "mimirChats": [
+    {
+      "id": "chat-a",
+      "title": "",
+      "createdAt": "2026-11-27T08:00:00.000Z",
+      "answering": false
+    },
+    {
+      "id": "chat-b",
+      "title": "Leg day",
+      "createdAt": "2026-11-28T08:00:00.000Z",
+      "answering": true
+    }
+  ],
   "mimirItems": [
     {
       "id": "i0",
+      "chatId": "chat-a",
       "seq": 1,
       "body": {
         "kind": "user",
@@ -3662,6 +3677,7 @@
     },
     {
       "id": "i1",
+      "chatId": "chat-a",
       "seq": 2,
       "body": {
         "kind": "mimir",
@@ -3670,6 +3686,7 @@
     },
     {
       "id": "i2",
+      "chatId": "chat-a",
       "seq": 3,
       "body": {
         "kind": "error",
@@ -3678,6 +3695,7 @@
     },
     {
       "id": "i3",
+      "chatId": "chat-b",
       "seq": 4,
       "body": {
         "kind": "pick",
@@ -3687,7 +3705,18 @@
     },
     {
       "id": "i4",
+      "chatId": "chat-b",
       "seq": 5,
+      "body": {
+        "kind": "query",
+        "tool": "get_history",
+        "label": "Read the Saga · 42 days"
+      }
+    },
+    {
+      "id": "i5",
+      "chatId": "chat-b",
+      "seq": 6,
       "body": {
         "kind": "program",
         "template": {
@@ -3782,8 +3811,9 @@
       }
     },
     {
-      "id": "i5",
-      "seq": 6,
+      "id": "i6",
+      "chatId": "chat-b",
+      "seq": 7,
       "body": {
         "kind": "program",
         "template": {
@@ -3881,6 +3911,7 @@
   "mimirMessages": [
     {
       "id": "m0",
+      "chatId": "chat-a",
       "seq": 1,
       "body": {
         "role": "system",
@@ -3889,6 +3920,7 @@
     },
     {
       "id": "m1",
+      "chatId": "chat-a",
       "seq": 2,
       "body": {
         "role": "user",
@@ -3897,6 +3929,7 @@
     },
     {
       "id": "m2",
+      "chatId": "chat-a",
       "seq": 3,
       "body": {
         "role": "assistant",
@@ -3910,11 +3943,13 @@
               "arguments": "{}"
             }
           }
-        ]
+        ],
+        "model": "anthropic/claude-sonnet-5.5"
       }
     },
     {
       "id": "m3",
+      "chatId": "chat-a",
       "seq": 4,
       "body": {
         "role": "tool",
@@ -3924,6 +3959,7 @@
     },
     {
       "id": "m4",
+      "chatId": "chat-a",
       "seq": 5,
       "body": {
         "role": "assistant",

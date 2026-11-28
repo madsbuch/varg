@@ -14,7 +14,7 @@ use serde::Deserialize;
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use tauri::{Manager, Runtime, State};
-use varg_store::model::{BlobInfo, ChatEntry, ChatItem, ChatMessage, Exercise, PersonalRecord, SavedProgram, Session, Snapshot};
+use varg_store::model::{BlobInfo, Chat, ChatEntry, ChatItem, ChatMessage, Exercise, PersonalRecord, SavedProgram, Session, Snapshot};
 use varg_store::Store;
 
 /// The file the old SQL plugin used (`sqlite:varg.db` under the app config
@@ -38,6 +38,8 @@ pub fn commands<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send +
         store_replace_prs,
         store_save_program,
         store_delete_program,
+        store_save_chat,
+        store_delete_chat,
         store_save_chat_item,
         store_delete_chat_item,
         store_save_chat_message,
@@ -115,6 +117,16 @@ pub fn store_save_program(state: State<'_, Storage>, program: SavedProgram) -> R
 #[tauri::command]
 pub fn store_delete_program(state: State<'_, Storage>, id: String) -> Res<()> {
     store(&state)?.delete_program(&id).map_err(err)
+}
+
+#[tauri::command]
+pub fn store_save_chat(state: State<'_, Storage>, chat: Chat) -> Res<()> {
+    store(&state)?.save_chat(&chat).map_err(err)
+}
+
+#[tauri::command]
+pub fn store_delete_chat(state: State<'_, Storage>, id: String) -> Res<()> {
+    store(&state)?.delete_chat(&id).map_err(err)
 }
 
 #[tauri::command]
