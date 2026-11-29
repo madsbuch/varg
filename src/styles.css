@@ -2871,3 +2871,22 @@ button.form-tile:active, button.form-curve:active { background: var(--panel-2); 
 .doc-value-ref { color: var(--muted); font-size: 12px; }
 .doc-value-v { text-align: right; flex-shrink: 0; font-weight: 600; }
 .doc-image { width: 100%; border-radius: var(--radius); border: 1px solid var(--line); }
+
+/* Skipan → Diagnostics (DIA-3): raw lines, easy to select. */
+.diagnostics-log {
+  margin: 0;
+  max-height: 60vh;
+  overflow: auto;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  color: var(--text);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.selectable { user-select: text; -webkit-user-select: text; }
+.settings-search { margin-bottom: 8px; }

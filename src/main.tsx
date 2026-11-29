@@ -7,6 +7,11 @@ import { initKv } from "./lib/kv";
 import { importWebViewAudio } from "./lib/blobs";
 import { errorText } from "./lib/http";
 import { watchKeyboard } from "./lib/keyboard";
+import { note, noteError, noteUncaught } from "./lib/diagnostics";
+import { buildLabel } from "./build-info";
+
+// Spec: DIA-2 (first, so even a failed start is in the log)
+noteUncaught();
 
 /**
  * Android webviews draw edge-to-edge under the system status bar but
@@ -44,6 +49,7 @@ async function boot(): Promise<void> {
   try {
     await initKv();
   } catch (e) {
+    noteError("store", "Varg could not start", e);
     root.render(<BootFailure reason={errorText(e)} />);
     return;
   }
@@ -62,6 +68,7 @@ async function boot(): Promise<void> {
       </AppProvider>
     </React.StrictMode>,
   );
+  note("timing", `${buildLabel()} started: ready ${Math.round(performance.now())} ms after the page began`);
 }
 
 function BootFailure({ reason }: { reason: string }) {

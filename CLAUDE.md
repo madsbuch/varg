@@ -513,6 +513,20 @@ joints and makes limbs shrink in the intermediate frames.
   an index in its instructions (`documentLines`) and `get_document`;
   numeric values are markers over time (`markers`), in the Form's Blood
   section and in `get_progress`. Mímir is a trainer here: never diagnose.
+- **Diagnostics.** [`src/lib/diagnostics.ts`](src/lib/diagnostics.ts),
+  .spec/diagnostics.json (after madsbuch/learn-polish): what the app noted
+  about itself, in Skipan → Diagnostics with the build (`build-info.ts`),
+  Copy all, Refresh and Clear. In the app it is a file beside the database
+  written by Rust (`varg_store::diagnostics`, the `diagnostics_*` commands),
+  so it is written when the database will not open and catches panics; in a
+  browser it is memory. Anything that fails or takes time notes it
+  (`note`, `noteError`, `noteUnreadable` with the start of the reply):
+  every Garmin sync with what it fetched, Mímir's failed answers and tools,
+  documents, saves, music and voice, uncaught errors, startup. When you add
+  work that can fail in the background, note it there: a red line on
+  screen says what; the log says what happened around it. Noting never
+  throws. With nine sections Skipan carries Dial's search
+  (`searchSections`, each section's `settings` listed in settings-sections.ts).
 - **Progress.** [`src/lib/progress.ts`](src/lib/progress.ts) is every
   tracked metric as a dated series over all the history (`METRICS`,
   `seriesOf`), each lift as its best Epley estimate per session

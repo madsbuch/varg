@@ -11,6 +11,7 @@
 // happens on kie.ai's servers, phone asleep or not), in-flight taskIds
 // are persisted, and results are polled — resumed on every app foreground.
 
+import { note } from "./diagnostics";
 import type { Intensity, IntervalPlan, MusicProfile, Template } from "../types";
 import { allTemplates, templateById } from "./programs";
 import { allSongs, INTENSITY_NAMES, LIBRARY_KEY, setById, songForKey, songKey } from "./songs";
@@ -281,6 +282,7 @@ function saveTrackFailures(all: Record<string, TrackFailure>): void {
 
 /** Record one terminal failure for a workout, bumping its attempt count. */
 function recordTrackFailure(key: string, reason: string): void {
+  note("music", `Composing ${key} failed: ${reason}`);
   const all = loadTrackFailures();
   all[key] = {
     attempts: (all[key]?.attempts ?? 0) + 1,

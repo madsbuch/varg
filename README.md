@@ -126,6 +126,9 @@ conventions are documented in [CLAUDE.md](CLAUDE.md).
   shown in red until it does. Rides can be steered by heart rate instead of watts:
   Zone 2 · 40 holds you in heart-rate zone 2, using Garmin Connect's
   zones (followed on sync, or typed in Skipan), so Varg's zone 2 is the watch's.
+- **Diagnostics** — Skipan → Diagnostics shows what the app noted about
+  itself (each Garmin sync, failed reads and answers, startup time,
+  crashes) with the build it ran on; Copy all to paste it into a message.
 - **Offline-first** — all data lives in an on-device SQLite database, owned by Rust.
 - **Day and night themes**: woad blue on weathered stone by day, on cold iron
   by night, with carved Norse styling. Skipan picks one or follows the phone.

@@ -22,6 +22,8 @@ export default defineConfig(async () => ({
   define: {
     __VARG_VERSION__: JSON.stringify(version),
     __VARG_BUILD__: JSON.stringify(build()),
+    // When this build was made (Skipan → Diagnostics, Spec: DIA-4).
+    __VARG_BUILT_AT__: JSON.stringify(new Date().toISOString()),
   },
   // The beat worker (src/lib/beat-worker.ts) loads the ONNX runtime with
   // dynamic imports, which only module workers can split.

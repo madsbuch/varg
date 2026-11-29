@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import { SEARCH_SECTIONS, SECTIONS, WIDE_SETTINGS } from "../src/lib/settings-sections";
+import { SEARCH_SECTIONS, searchSections, SECTIONS, WIDE_SETTINGS } from "../src/lib/settings-sections";
 import { parseJsonAs } from "../src/lib/schema";
 import { PROFESSION } from "../src/lib/mimir";
 import { must } from "./must";
@@ -23,9 +23,13 @@ describe("Skipan", () => {
   });
 
   // Spec: dial.SEC-11
-  test("search follows dial.search-sections, and is not needed yet", () => {
+  test("search follows dial.search-sections, and finds a section by the settings in it", () => {
     expect(SEARCH_SECTIONS).toBe(z.number().parse(value("dial/sections.json", "dial.search-sections")));
-    expect(SECTIONS.length).toBeLessThanOrEqual(SEARCH_SECTIONS);
+    expect(searchSections("")).toHaveLength(SECTIONS.length);
+    expect(searchSections("kie")).toEqual([{ id: "music", matched: "kie.ai key" }]);
+    expect(searchSections("reading documents").map((r) => r.id)).toEqual(["mimir"]);
+    expect(searchSections("copy log").map((r) => r.id)).toEqual(["diagnostics"]);
+    expect(searchSections("nothing like this")).toEqual([]);
   });
 
   // Spec: dial.SEC-2, dial.SEC-5, dial.SEC-9

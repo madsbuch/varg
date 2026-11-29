@@ -1,0 +1,43 @@
+{
+  "$schema": "https://raw.githubusercontent.com/madsbuch/better-github/main/schema/spec.schema.json",
+  "title": "Diagnostics",
+  "summary": "What the app noted about itself, readable in Skipan and easy to pass on.",
+  "order": 9,
+  "description": "Adapted from madsbuch/learn-polish. When something goes wrong on the phone (a Garmin sync, a document that will not read, an answer that fails), the red line on screen says what; the log says what happened before and around it, with the build it ran on, in text the owner can paste into a message.",
+  "stories": [
+    {
+      "id": "DIA-US-1",
+      "as": "someone whose app did something wrong",
+      "want": "to see what the app noted and pass it on in one copy",
+      "soThat": "whoever fixes it reads what happened instead of guessing",
+      "requirements": ["#DIA-1", "#DIA-2", "#DIA-3", "#DIA-4"]
+    }
+  ],
+  "requirements": [
+    {
+      "id": "DIA-1",
+      "text": "The app keeps a log of at most `diagnostics.keep` notes on the phone, beside the database and apart from it: it is written when the database will not open, survives restarts, and leaves the phone only when the owner copies it."
+    },
+    {
+      "id": "DIA-2",
+      "text": "The app notes what goes wrong and what it took: every Garmin sync (what it fetched, how long it took, each part that failed, a rate-limit pause), Mímir's failed answers and tools, documents that would not read, model replies it could not read (with their start), failed saves and unreadable rows, music and voice that failed, uncaught errors and panics, and how long starting took. The same note twice within seconds is noted once; noting never fails."
+    },
+    {
+      "id": "DIA-3",
+      "text": "Skipan has a Diagnostics section: the notes newest first, each with its time and kind, in a box whose text can be selected, with Copy all, Refresh and Clear."
+    },
+    {
+      "id": "DIA-4",
+      "text": "The build (version, commit and when it was built, or that it is a local build) is shown with the log and is the first line of what Copy all gives."
+    }
+  ],
+  "values": [
+    {
+      "id": "diagnostics.keep",
+      "type": "number",
+      "value": 300,
+      "unit": "notes",
+      "description": "Notes kept; older ones are dropped."
+    }
+  ]
+}

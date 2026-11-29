@@ -27,6 +27,7 @@
  *
  * Spec: https://developer.garmin.com/gc-developer-program/personal/swagger-docs/
  */
+import { note, noteError } from "./diagnostics";
 import { useSyncExternalStore } from "react";
 import { errorText, httpFetch } from "./http";
 import { loadFtp, saveFtp } from "./ride";
@@ -927,6 +928,8 @@ export function syncGarmin(force = false): Promise<void> {
     return Promise.resolve();
   }
   running = (async () => {
+    const t0 = Date.now();
+    const before = { activities: state.activities.length, days: state.days.length, read: state.details.filter((d) => d.problem === undefined).length };
     setState({ syncing: true, lastAttempt: new Date().toISOString(), pausedUntil: undefined });
     try {
       const token = await bearer(key);
@@ -970,9 +973,16 @@ export function syncGarmin(force = false): Promise<void> {
       const details = await syncDetails(token, synced.activities);
       const errors = [...dayErrors, ...(details.error !== undefined ? [`Details: ${details.error}`] : [])];
       setState({ details: details.details, dayErrors: errors.length > 0 ? [...new Set(errors)] : undefined });
+      // Spec: DIA-2
+      const read = state.details.filter((d) => d.problem === undefined).length;
+      note("garmin", `Sync in ${Math.round((Date.now() - t0) / 1000)} s: ${state.activities.length} activities (+${state.activities.length - before.activities}${state.activitiesComplete === true ? "" : ", history still coming"}), ${state.days.length} days (+${state.days.length - before.days}, from ${state.daysFrom ?? "?"}${state.daysComplete === true ? ", complete" : ""}), ${read} read in detail (+${read - before.read})`);
+      for (const err of new Set(errors)) note("garmin", err);
+      for (const d of details.details) if (d.problem !== undefined && d.at >= new Date(t0).toISOString()) note("garmin", `Activity ${d.id}: ${d.problem}`);
     } catch (e) {
+      noteError("garmin", "Sync failed", e);
       setState({ error: errorText(e) });
     } finally {
+      if (pausedUntil > Date.now()) note("garmin", `Rate limited: paused until ${new Date(pausedUntil).toISOString()}`);
       // A rate limit anywhere pauses the next syncs until Garmin allows them; they carry on from there.
       setState({ syncing: false, pausedUntil: pausedUntil > Date.now() ? new Date(pausedUntil).toISOString() : undefined });
       running = null;

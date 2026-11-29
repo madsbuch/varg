@@ -14,6 +14,7 @@ use serde::Deserialize;
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use tauri::{Manager, Runtime, State};
+use varg_store::diagnostics;
 use varg_store::model::{BlobInfo, CalendarEntry, Chat, ChatEntry, LibraryDocument, Memory, ThesisVersion, ChatItem, ChatMessage, Exercise, PersonalRecord, SavedProgram, Session, Snapshot};
 use varg_store::Store;
 
@@ -31,6 +32,9 @@ pub fn commands<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send +
     tauri::generate_handler![
         store_open,
         store_load,
+        diagnostics_note,
+        diagnostics_list,
+        diagnostics_clear,
         store_save_exercise,
         store_delete_exercise,
         store_save_session,
@@ -82,9 +86,35 @@ pub fn store_open<R: Runtime>(app: tauri::AppHandle<R>, state: State<'_, Storage
     }
     let dir = app.path().app_config_dir().map_err(|e| format!("no app config directory: {e}"))?;
     std::fs::create_dir_all(&dir).map_err(|e| format!("create {}: {e}", dir.display()))?;
-    let opened = Store::open(&dir.join(DB_FILE)).map_err(err)?;
+    // Spec: DIA-1 (the log is beside the database, and is written even when it will not open)
+    diagnostics::init(&dir);
+    let opened = match Store::open(&dir.join(DB_FILE)) {
+        Ok(s) => s,
+        Err(e) => {
+            diagnostics::note("store", format!("The database would not open: {}", e.0));
+            return Err(err(e));
+        }
+    };
+    diagnostics::note("timing", format!("Database open {} ms after launch", diagnostics::since_start()));
     *guard = Some(Arc::new(opened));
     Ok(())
+}
+
+/// Notes what the app met: a sync or a read that failed, an answer it could not read. Spec: DIA-2
+#[tauri::command]
+pub fn diagnostics_note(kind: String, message: String) {
+    diagnostics::note(&kind, message);
+}
+
+/// The log, newest first. Spec: DIA-3
+#[tauri::command]
+pub fn diagnostics_list() -> Vec<diagnostics::Entry> {
+    diagnostics::entries()
+}
+
+#[tauri::command]
+pub fn diagnostics_clear() {
+    diagnostics::clear();
 }
 
 #[tauri::command]

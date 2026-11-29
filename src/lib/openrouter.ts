@@ -9,6 +9,7 @@
  * message, never a generic "failed". Every answer is decoded strictly
  * (decode.ts) before the app uses any of it.
  */
+import { noteUnreadable } from "./diagnostics";
 import type { ChatMessage } from "../types";
 import { errorText, httpFetch } from "./http";
 import { z } from "zod";
@@ -172,7 +173,10 @@ export async function complete(
   const refused = await refusal(res);
   if (refused) throw refused;
   const answer = parseJsonAs(AnswerSchema, raw, "response");
-  if (!answer.ok) throw new OpenRouterError(`OpenRouter answered in an unexpected shape: ${answer.problems.slice(0, 3).join("; ")} · retry`, "other");
+  if (!answer.ok) {
+    noteUnreadable("An OpenRouter answer", raw);
+    throw new OpenRouterError(`OpenRouter answered in an unexpected shape: ${answer.problems.slice(0, 3).join("; ")} · retry`, "other");
+  }
   const first = answer.value.choices[0];
   if (!first) throw new OpenRouterError("OpenRouter answered with no choices · retry", "other");
   const m = first.message;

@@ -11,6 +11,7 @@
  * failed on screen shows in red with Retry.
  */
 // Spec: DOC-1, DOC-2, DOC-3
+import { note, noteUnreadable } from "./diagnostics";
 import { z } from "zod";
 import type { AppData, DocumentValue, LibraryDocument } from "../types";
 import { blobDelete, blobGet, blobPut, toBase64 } from "./blobs";
@@ -94,7 +95,10 @@ function objectIn(text: string): string {
 // Spec: DOC-2
 export function readAnswer(text: string): Pick<LibraryDocument, "title" | "kind" | "summary" | "values"> & { documentDate: string | undefined } {
   const parsed = parseJsonAs(AnswerSchema, objectIn(text), "document");
-  if (!parsed.ok) throw new Error(`The model's reading was not usable: ${parsed.problems.slice(0, 2).join("; ")}`);
+  if (!parsed.ok) {
+    noteUnreadable("A document's reading", text);
+    throw new Error(`The model's reading was not usable: ${parsed.problems.slice(0, 2).join("; ")}`);
+  }
   const a = parsed.value;
   const date = a.document_date?.trim();
   const values: DocumentValue[] = (a.values ?? [])
@@ -134,8 +138,9 @@ const inFlight = new Set<string>();
 export async function readDocument(doc: LibraryDocument, update: Update): Promise<void> {
   if (inFlight.has(doc.id)) return;
   inFlight.add(doc.id);
-  let wentAway = false;
-  const away = () => { if (document.visibilityState === "hidden") wentAway = true; };
+  // An object, so the compiler sees the listener can change it.
+  const went = { away: false };
+  const away = () => { if (document.visibilityState === "hidden") went.away = true; };
   document.addEventListener("visibilitychange", away);
   await holdAnswer(true);
   try {
@@ -160,10 +165,11 @@ export async function readDocument(doc: LibraryDocument, update: Update): Promis
     });
   } catch (e) {
     const why = errorText(e);
+    note("documents", `Reading ${doc.title} (${doc.filename}) failed${went.away ? " off screen, read again on return" : ""}: ${why}`);
     update((d) => {
       const now = d.documents.find((x) => x.id === doc.id);
       if (!now) return d;
-      return withDocument(d, wentAway || document.visibilityState === "hidden" ? { ...now, status: "pending" } : { ...now, status: "error", error: why });
+      return withDocument(d, went.away || document.visibilityState === "hidden" ? { ...now, status: "pending" } : { ...now, status: "error", error: why });
     });
   } finally {
     document.removeEventListener("visibilitychange", away);

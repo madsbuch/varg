@@ -2,6 +2,9 @@ mod storage;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Spec: DIA-2 (startup time and every panic go in the diagnostics log)
+    varg_store::diagnostics::started();
+    varg_store::diagnostics::note_panics();
     tauri::Builder::default()
         .manage(storage::Storage::default())
         .invoke_handler(storage::commands())

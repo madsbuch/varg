@@ -11,7 +11,7 @@ import {
 import { DefaultMusicSetting, PageHead } from "./Music";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { kieCredits } from "../lib/kie";
-import { SECTIONS, WIDE_SETTINGS, type SectionId } from "../lib/settings-sections";
+import { SEARCHABLE, searchSections, SECTIONS, WIDE_SETTINGS, type SectionId } from "../lib/settings-sections";
 import { useBackHandler } from "../lib/back";
 import { scrollContentTop } from "../lib/scroll";
 import type { VoiceRole } from "../lib/wod";
@@ -44,6 +44,8 @@ import { defaultZones } from "../lib/garmin-days";
 import { formProblems } from "../lib/form-now";
 import { formatDate, formatRelative, parseWhole } from "../lib/units";
 import { IconCheck, IconTrash } from "../components/icons";
+import { clearDiagnostics, diagnostics, diagnosticsText, type DiagnosticEntry } from "../lib/diagnostics";
+import { buildLabel } from "../build-info";
 import { checkKey, listModels, loadMimirSettings, readingModel, saveMimirSettings, searchModels } from "../lib/openrouter";
 import type { ModelInfo } from "../lib/openrouter";
 import { errorText } from "../lib/http";
@@ -67,10 +69,17 @@ export default function Settings({ section, open }: { section: SectionId | null;
   useBackHandler(!wide && section !== null, useCallback(() => { open(null); return true; }, [open]));
   useEffect(() => { scrollContentTop(); }, [shown]);
   const current = SECTIONS.find((s) => s.id === shown);
+  const [query, setQuery] = useState("");
+  // Spec: dial.SEC-11
+  const found = searchSections(query);
+  const matched = new Map(found.map((f) => [f.id, f.matched]));
 
   const list = (
     <nav className="settings-list" aria-label="Settings sections">
-      {SECTIONS.map((s) => (
+      {SEARCHABLE && (
+        <input type="search" className="settings-search" placeholder="Search settings" value={query} onChange={(e) => { setQuery(e.target.value); }} />
+      )}
+      {SECTIONS.filter((s) => matched.has(s.id)).map((s) => (
         <button
           key={s.id}
           className={`list-item ${wide && shown === s.id ? "on" : ""}`}
@@ -79,11 +88,12 @@ export default function Settings({ section, open }: { section: SectionId | null;
         >
           <div>
             <div className="title">{s.name}</div>
-            <div className="sub">{s.sub}</div>
+            <div className="sub">{matched.get(s.id) ?? s.sub}</div>
           </div>
           {!wide && <span className="chip">›</span>}
         </button>
       ))}
+      {found.length === 0 && <div className="muted" style={{ padding: "8px 2px" }}>No setting matches</div>}
       {/* Spec: dial.SEC-10 */}
       <div className="faint settings-foot">Varg {__VARG_VERSION__} · build {__VARG_BUILD__}</div>
     </nav>
@@ -131,6 +141,7 @@ function SectionPage({ id }: { id: SectionId }) {
     case "heart-rate": return <HeartRateSetting />;
     case "cycling": return <CyclingSetting />;
     case "gps": return <GpsSetting />;
+    case "diagnostics": return <DiagnosticsSetting />;
   }
 }
 
@@ -986,3 +997,56 @@ function GpsSetting() {
 }
 
 /** Composer state, loudly: progress while running, red error when broken. */
+
+/** Copies text; where the clipboard is refused, the log stays selectable by hand. */
+async function copyText(text: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (e) {
+    throw new Error(`Copy refused (${errorText(e)}) · select the text instead`);
+  }
+}
+
+/**
+ * Skipan → Diagnostics (.spec/diagnostics.json, after madsbuch/learn-polish):
+ * what the app noted about itself, newest first, in a box that is easy to
+ * select; Copy puts it all on the clipboard, the build first, to paste into
+ * a message when something seems wrong. It stays on the phone.
+ */
+// Spec: DIA-3, DIA-4
+function DiagnosticsSetting() {
+  const [entries, setEntries] = useState<DiagnosticEntry[] | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  const build = buildLabel();
+  const load = useCallback(() => {
+    diagnostics()
+      .then((e) => { setEntries(e); setProblem(null); })
+      .catch((e: unknown) => { setEntries([]); setProblem(errorText(e)); });
+  }, []);
+  useEffect(load, [load]);
+  const text = entries === null ? "Loading…" : entries.length === 0 ? "Nothing noted yet." : diagnosticsText(build, entries).split("\n").slice(1).join("\n");
+  return (
+    <div className="card">
+      <div className="muted selectable" style={{ fontSize: 13, marginBottom: 8 }}>{build}</div>
+      <pre className="diagnostics-log selectable">{text}</pre>
+      {problem && <div style={{ color: "var(--danger)", fontSize: 13, marginTop: 8 }}>{problem}</div>}
+      <div className="btn-row" style={{ marginTop: 10 }}>
+        <button
+          className="btn primary"
+          disabled={!entries || entries.length === 0}
+          onClick={() => {
+            copyText(diagnosticsText(build, entries ?? []))
+              .then(() => { setCopied("Copied · paste it into a message"); })
+              .catch((e: unknown) => { setCopied(errorText(e)); });
+          }}
+        >
+          Copy all
+        </button>
+        <button className="btn ghost" onClick={load}>Refresh</button>
+        <button className="btn ghost" disabled={!entries || entries.length === 0} onClick={() => { void clearDiagnostics().then(load); }}>Clear</button>
+      </div>
+      {copied && <div className="muted" style={{ fontSize: 13, marginTop: 8 }}>{copied}</div>}
+    </div>
+  );
+}

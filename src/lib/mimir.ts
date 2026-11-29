@@ -23,6 +23,7 @@
  * (AppData.mimir) with every message, tool call and result. A turn writes
  * as it goes, so stopping it, or the phone ending it, keeps what was done.
  */
+import { noteError } from "./diagnostics";
 import type { AppData, CalendarEntry, Chat, ChatEntry, ChatItem, ChatMessage, Exercise, Guide, Memory, MotionData, MusicProfile, Template } from "../types";
 import { checkMotion } from "./motion-checker";
 import type { MimirSettings, ToolSpec } from "./openrouter";
@@ -1269,6 +1270,7 @@ export async function runTurn(outer: TurnContext, text?: string): Promise<void> 
         try {
           result = await runTool(ctx, call.function.name, json, (item) => { shown.push(item); });
         } catch (e) {
+          noteError("mimir", `Tool ${call.function.name} failed`, e);
           result = JSON.stringify({ ok: false, problem: `tool failed: ${errorText(e)}` });
         }
       }
@@ -1409,12 +1411,14 @@ export async function answer(deps: Deps, chatId: string, text?: string, resume =
       deps.update((d) => withChat(d, chatId, (c) => ({ ...c, answering: false })));
       setTurn({ chatId: null, busy: null });
     } else if (resume && (wentAway || hidden())) {
+      noteError("mimir", "An answer ended off screen (continued on return)", e);
       // Ended while off screen: the phone's doing, not the owner's. Carry on
       // when Varg is back, as if Continue were tapped; once, so a real
       // failure still shows.
       setTurn({ chatId: null, busy: null });
       whenVisible(() => { void answer(deps, chatId, undefined, false); });
     } else {
+      noteError("mimir", "An answer failed", e);
       setTurn({ chatId: null, busy: null, failure: { chatId, text: errorText(e) } });
     }
   } finally {

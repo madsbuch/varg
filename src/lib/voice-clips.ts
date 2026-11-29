@@ -13,6 +13,7 @@
  * a line exactly as it does under a beep. A line that has not been
  * generated falls back to the phone's own voice, and the player says so.
  */
+import { noteError } from "./diagnostics";
 import { seedExercises } from "./seed";
 import { allExercises, allTemplates } from "./programs";
 import { errorText } from "./http";
@@ -490,6 +491,7 @@ export function ensureVoiceClips(onProgress?: (ready: number, total: number) => 
         try {
           blob = await synthesize(s, line.role, line.text);
         } catch (e) {
+          noteError("voice", `Voicing "${line.text}" failed`, e);
           throw new Error(`Stopped at "${line.text}": ${errorText(e)}`);
         }
         await blobPut("clips", { key, title: line.text, mime: blob.type, createdAt: new Date().toISOString(), blob });

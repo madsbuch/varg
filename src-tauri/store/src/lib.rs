@@ -9,6 +9,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod diagnostics;
 mod legacy;
 pub mod model;
 pub mod schema;

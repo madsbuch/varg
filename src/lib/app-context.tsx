@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { note, noteError } from "./diagnostics";
 import type { ReactNode } from "react";
 import type { AppData } from "../types";
 import type { Persistence } from "../db/persistence";
@@ -108,10 +109,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setLoadedPrograms(loaded.programs);
         setLoadedExercises(loaded.exercises);
         setLoadProblems(problems);
+        for (const p of problems) note("store", `Unreadable at load: ${p}`);
         setData(loaded);
       })
       .catch((err: unknown) => {
         console.error(`Failed to open persistence backend (attempt ${loadAttempt + 1})`, err);
+        noteError("store", "The training data would not load", err);
         if (!cancelled) setLoadError(errorText(err));
       });
     return () => {
@@ -138,6 +141,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       })
       .catch((err: unknown) => {
         console.error("Persist failed", err);
+        noteError("store", "A save failed", err);
         setFailure((f) => ({ message: errorText(err), attempts: (f?.attempts ?? 0) + 1 }));
       });
   }, []);
