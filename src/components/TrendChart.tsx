@@ -4,6 +4,7 @@
  * the date and value above the plot. One series, so no legend: the sheet's
  * title names it.
  */
+import { formatDateWith } from "../lib/dates";
 import { useState, type PointerEvent } from "react";
 import type { Point } from "../lib/progress";
 import { dayLabel } from "../lib/calendar";
@@ -22,11 +23,11 @@ function ticks(lo: number, hi: number): number[] {
   return out;
 }
 
-const shortDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "2-digit" });
+const shortDate = (d: string) => formatDateWith(new Date(`${d}T12:00:00`), "en-GB", { day: "numeric", month: "short", year: "2-digit" });
 
 /** A point's date as what it stands for: the day, the week from its Monday, or the month. */
 export function periodLabel(d: string, period: "day" | "week" | "month"): string {
-  if (period === "month") return new Date(`${d}T12:00:00`).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+  if (period === "month") return formatDateWith(new Date(`${d}T12:00:00`), "en-GB", { month: "short", year: "numeric" });
   return period === "week" ? `Week of ${dayLabel(d)}` : dayLabel(d);
 }
 

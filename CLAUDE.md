@@ -641,6 +641,16 @@ joints and makes limbs shrink in the intermediate frames.
   Never edit a migration that has shipped. The first three are the Drizzle
   migrations, adopted on phones that ran them (`adopt_drizzle`).
 - **Metric only.** Kilograms and metres, always. No unit toggle.
+- **Long lists scroll in.** A list that grows with the owner's history
+  (the Saga's Log, the Lore's exercises, a Mímir chat) draws a page and
+  more as its end comes near (`useIncremental`, `components/Incremental.tsx`);
+  a chat draws its newest messages and earlier ones on the way up, holding
+  what is on screen in place. Exercise thumbnails animate once near the
+  screen (`LazyThumb`). Dates go through the shared formatters in
+  `lib/dates.ts`, never `toLocaleDateString` in a row: a new formatter per
+  call was most of the Log's time. Drawing thousands of rows also made the
+  screen after them slow, since React tears them all down. Measure with the
+  CPU slowed 4× and a year of history before calling a screen fast.
 - **Labels, not prose.** It is a training app, not a reading app. Players
   and pre-workout sheets say what to do in a word or two ("Push", "Ease
   off", "HR lost · reconnecting", "97 bpm"), never sentences. Explanations

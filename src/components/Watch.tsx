@@ -1,3 +1,4 @@
+import { formatDateWith } from "../lib/dates";
 import type { GarminActivity, GarminReadiness } from "../lib/garmin";
 import { typeLabel } from "../lib/garmin";
 import { formatSeconds, kmFromMeters } from "../lib/units";
@@ -74,7 +75,7 @@ export function WatchCard({ activity }: { activity: GarminActivity }) {
 /** A Saga row for an activity recorded on the watch alone. */
 export function WatchRow({ activity, onOpen }: { activity: GarminActivity; onOpen: () => void }) {
   const d = new Date(activity.start);
-  const when = `${d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}, ${d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}`;
+  const when = `${formatDateWith(d, undefined, { weekday: "short", day: "numeric", month: "short" })}, ${formatDateWith(d, undefined, { hour: "2-digit", minute: "2-digit" })}`;
   return (
     <button className="list-item" onClick={onOpen}>
       <div style={{ minWidth: 0 }}>

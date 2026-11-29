@@ -4,6 +4,7 @@
  * (.spec/library.json). Each is a real screen on the Lore's stack, so Back
  * pops one, like the music library's.
  */
+import { formatDateWith } from "../lib/dates";
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../lib/app-context";
 import type { LibraryDocument } from "../types";
@@ -18,7 +19,7 @@ import { uid } from "../lib/store";
 import { errorText } from "../lib/http";
 import { openSettings } from "../lib/nav";
 
-const longDate = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const longDate = (iso: string) => formatDateWith(new Date(`${iso.slice(0, 10)}T12:00:00`), "en-GB", { day: "numeric", month: "short", year: "numeric" });
 const by = (who: "mimir" | "you") => (who === "you" ? "You" : "Mímir");
 
 /* --------------------------------- Thesis ---------------------------------- */

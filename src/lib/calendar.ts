@@ -7,6 +7,7 @@
  * Days are local calendar days, YYYY-MM-DD: "Tuesday" is the owner's
  * Tuesday, wherever the phone's clock says it is.
  */
+import { formatDateWith } from "./dates";
 import type { AppData, CalendarEntry, SavedProgram, Template } from "../types";
 import { localDate } from "./garmin";
 
@@ -32,7 +33,7 @@ export function dayLabel(day: string, today?: string): string {
     if (day === addDays(today, 1)) return "Tomorrow";
   }
   const [y, m, d] = day.split("-").map((x) => Number.parseInt(x, 10));
-  return new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1, 12).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+  return formatDateWith(new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1, 12), "en-GB", { weekday: "short", day: "numeric", month: "short" });
 }
 
 /** The entries of one day, in the order they were planned. */

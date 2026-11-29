@@ -1,3 +1,4 @@
+import { formatDateWith } from "../lib/dates";
 import { useMemo, useState } from "react";
 import type { Session } from "../types";
 import { useApp } from "../lib/app-context";
@@ -9,6 +10,7 @@ import Library from "./Library";
 import Records from "./Records";
 import Form from "./Form";
 import { IconScroll } from "../components/icons";
+import { useIncremental } from "../components/Incremental";
 import { WatchDetails, WatchRow } from "../components/Watch";
 import { matchSessions, useGarmin, type GarminActivity } from "../lib/garmin";
 
@@ -22,7 +24,7 @@ export function SessionRow({ session, watch, onOpen }: {
   const seconds = sessionSeconds(session);
   const n = session.entries.length;
   const d = new Date(session.date);
-  const when = `${d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}, ${d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}`;
+  const when = `${formatDateWith(d, undefined, { weekday: "short", day: "numeric", month: "short" })}, ${formatDateWith(d, undefined, { hour: "2-digit", minute: "2-digit" })}`;
   return (
     <button className="list-item" onClick={onOpen}>
       <div style={{ minWidth: 0 }}>
@@ -85,7 +87,7 @@ export default function History({ view, setView }: {
     ].sort((a, b) => b.at - a.at);
     const groups: { label: string; entries: Entry[] }[] = [];
     for (const e of entries) {
-      const label = new Date(e.at).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+      const label = formatDateWith(e.at, undefined, { month: "long", year: "numeric" });
       const last = groups[groups.length - 1];
       if (last?.label === label) last.entries.push(e);
       else groups.push({ label, entries: [e] });
@@ -99,6 +101,21 @@ export default function History({ view, setView }: {
       watchOnly.reduce((a, w) => a + w.seconds, 0),
     [finished, watchOnly],
   );
+
+  // Infinite scroll (the Log can hold years of watch activities): the first
+  // rows, then more as the end comes near, the months cut where the rows end.
+  const totalRows = useMemo(() => months.reduce((a, m) => a + m.entries.length, 0), [months]);
+  const { shown, sentinel } = useIncremental(totalRows, view);
+  const shownMonths = useMemo(() => {
+    const out: { label: string; total: number; entries: Entry[] }[] = [];
+    let left = shown;
+    for (const m of months) {
+      if (left <= 0) break;
+      out.push({ label: m.label, total: m.entries.length, entries: m.entries.slice(0, left) });
+      left -= m.entries.length;
+    }
+    return out;
+  }, [months, shown]);
 
   // Looked up by id so a delete from the sheet closes it cleanly.
   const open = openId ? data.sessions.find((s) => s.id === openId) : undefined;
@@ -141,10 +158,10 @@ export default function History({ view, setView }: {
           <div style={{ marginTop: 4 }}>Finish a hunt and it is written here.</div>
         </div>
       ) : (
-        months.map((m) => (
+        shownMonths.map((m) => (
           <div key={m.label}>
             <div className="section-label">
-              {m.label} · {m.entries.length}
+              {m.label} · {m.total}
             </div>
             <div className="card-grid">
               {m.entries.map((e) =>
@@ -163,6 +180,7 @@ export default function History({ view, setView }: {
           </div>
         ))
       )}
+      {sentinel}
       </>}
 
       {open && <SessionDetails session={open} onClose={() => { setOpenId(null); }} />}

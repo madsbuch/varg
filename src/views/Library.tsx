@@ -10,6 +10,7 @@ import { MusicScreen, type MusicRoute } from "./Music";
 import { useBackHandler } from "../lib/back";
 import { scrollContentTop } from "../lib/scroll";
 import { IconDocument, IconMusic, IconTarget } from "../components/icons";
+import { LazyThumb, useIncremental } from "../components/Incremental";
 import { takeLoreRequest, type LoreRoute } from "../lib/nav";
 import { DocumentScreen, DocumentsScreen, ThesisScreen, ThesisVersionScreen } from "./Lore";
 import { currentThesis, thesisVersions } from "../lib/thesis";
@@ -75,6 +76,9 @@ export default function Library({ header }: { header: ReactNode }) {
       )
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [data.exercises, q, cat]);
+  // Infinite scroll: every row animates, and solving a hundred animations at
+  // once is what made the Lore slow to open. A search or category starts over.
+  const { shown, sentinel } = useIncremental(filtered.length, `${q}|${cat}`, 20);
 
   const thesis = currentThesis(data);
   const docs = data.documents;
@@ -142,12 +146,12 @@ export default function Library({ header }: { header: ReactNode }) {
       </div>
 
       <div className="card-grid" style={{ marginTop: 12 }}>
-        {filtered.map((ex) => (
+        {filtered.slice(0, shown).map((ex) => (
           <button key={ex.id} className="list-item" onClick={() => { setOpen(ex); }}>
             <div className="row" style={{ justifyContent: "flex-start", gap: 14 }}>
-              <div className="anim-thumb">
+              <LazyThumb>
                 <ExerciseAnim anim={libraryFor(ex).anim} size={62} />
-              </div>
+              </LazyThumb>
               <div>
                 <div className="title">{ex.name}</div>
                 <div className="sub">
@@ -160,6 +164,7 @@ export default function Library({ header }: { header: ReactNode }) {
         ))}
         {filtered.length === 0 && <div className="empty">No matches.</div>}
       </div>
+      {sentinel}
 
       {open && <ExerciseSheet exercise={open} onClose={() => { setOpen(null); }} />}
     </div>

@@ -1,3 +1,4 @@
+import { formatDateWith } from "../lib/dates";
 import { useMemo, useState } from "react";
 import type { Exercise, Session, WorkoutSet } from "../types";
 import { useApp } from "../lib/app-context";
@@ -21,8 +22,8 @@ export function sessionSeconds(s: Session): number | undefined {
 /** "Tue 11 Nov 2026, 18:42" */
 export function formatWhen(iso: string): string {
   const d = new Date(iso);
-  const day = d.toLocaleDateString(undefined, { weekday: "short" });
-  const time = d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  const day = formatDateWith(d, undefined, { weekday: "short" });
+  const time = formatDateWith(d, undefined, { hour: "2-digit", minute: "2-digit" });
   return `${day} ${formatDate(iso)}, ${time}`;
 }
 

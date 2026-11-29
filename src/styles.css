@@ -830,6 +830,10 @@ input.invalid,
 
 .anim-thumb {
   flex-shrink: 0;
+  /* Its size before the animation is drawn (LazyThumb): rows do not jump. */
+  min-width: 68px;
+  min-height: 68px;
+  box-sizing: border-box;
   background: var(--panel-2);
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -2890,3 +2894,5 @@ button.form-tile:active, button.form-curve:active { background: var(--panel-2); 
 }
 .selectable { user-select: text; -webkit-user-select: text; }
 .settings-search { margin-bottom: 8px; }
+
+.incremental-sentinel { height: 1px; }

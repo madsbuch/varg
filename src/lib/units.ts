@@ -1,3 +1,4 @@
+import { formatDateWith } from "./dates";
 // Varg is metric-only: weights in kg, distances in meters (shown as km).
 
 export function roundW(n: number): number {
@@ -71,11 +72,7 @@ export function parseTime(input: string): number | undefined {
 
 export function formatDate(iso: string): string {
   const d = new Date(iso);
-  return d.toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
+  return formatDateWith(d, undefined, { year: "numeric", month: "short", day: "numeric" });
 }
 
 export function formatRelative(iso: string): string {

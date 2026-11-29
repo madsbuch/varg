@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Chat, ChatItem, Template } from "../types";
 import type { SagaView } from "./History";
 import type { Tab } from "../App";
@@ -21,6 +21,7 @@ import {
 import { loadMimirSettings, missingSetting } from "../lib/openrouter";
 import { openSettings, requestLore } from "../lib/nav";
 import { thesisVersions } from "../lib/thesis";
+import { useIncremental } from "../components/Incremental";
 import { holdAnswer } from "../lib/answer-service";
 import { templatesWith } from "../lib/programs";
 import { uid } from "../lib/store";
@@ -83,6 +84,24 @@ export default function Mimir({ goto, openWorkout }: { goto: (t: Tab, view?: Sag
   // A chat deleted elsewhere (or never made) is a new one.
   const chat = view.kind === "chat" && view.id !== null ? chats.find((c) => c.id === view.id) : undefined;
   const items = useMemo(() => (chat ? chatItems(data, chat.id) : []), [data, chat]);
+  // A long chat draws its newest messages, and earlier ones as the owner
+  // scrolls up to them: drawing hundreds of answers at once made it slow to open.
+  const { shown, sentinel } = useIncremental(items.length, chat?.id ?? null, 40);
+  const visible = items.slice(items.length - shown);
+  // Earlier messages drawn above: keep the ones on screen where they were.
+  // The browser's own scroll anchoring does nothing at the very top, where
+  // the loader fires, so a fling to the top would load the whole chat.
+  const thread = useRef<HTMLDivElement>(null);
+  const before = useRef<{ first: string | undefined; height: number }>({ first: undefined, height: 0 });
+  const firstId = visible[0]?.id;
+  useLayoutEffect(() => {
+    const el = thread.current;
+    if (!el) return;
+    const was = before.current;
+    const prepended = was.first !== undefined && firstId !== was.first && visible.some((r) => r.id === was.first);
+    if (prepended) el.scrollTop += el.scrollHeight - was.height;
+    before.current = { first: firstId, height: el.scrollHeight };
+  });
   const busyHere = turn.busy !== null && turn.chatId !== null && turn.chatId === chat?.id;
   const failure = turn.failure !== null && turn.failure.chatId === chat?.id ? turn.failure : null;
 
@@ -199,7 +218,7 @@ export default function Mimir({ goto, openWorkout }: { goto: (t: Tab, view?: Sag
         </div>
       ) : (
         <>
-          <div className="mimir-thread">
+          <div className="mimir-thread" ref={thread}>
             {items.length === 0 && (
               <div className="mimir-welcome">
                 <div className="mimir-welcome-mark" aria-hidden><IconWell /></div>
@@ -217,7 +236,8 @@ export default function Mimir({ goto, openWorkout }: { goto: (t: Tab, view?: Sag
                 )}
               </div>
             )}
-            {items.map((row) => (
+            {sentinel}
+            {visible.map((row) => (
               <Item
                 key={row.id}
                 item={row.body}
