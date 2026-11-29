@@ -30,7 +30,7 @@ import { IconChats, IconPlus, IconSend, IconStop, IconTrash, IconWell } from "..
 import { Markdown } from "../components/Markdown";
 import ExerciseAnim from "../components/ExerciseAnim";
 import { libraryFor } from "../lib/library";
-import { SettingsGear } from "../components/ScreenHeader";
+import { BackButton, ScreenHeader } from "../components/ScreenHeader";
 import { dayLabel, entryTemplate, isDone } from "../lib/calendar";
 import { schemeOf } from "../lib/plan";
 
@@ -107,6 +107,7 @@ export default function Mimir({ goto, openWorkout }: { goto: (t: Tab, view?: Sag
       den: ["home"],
       hunt: ["train"],
       saga: ["history", "sessions"],
+      form: ["history", "form"],
       records: ["history", "records"],
       lore: ["history", "lore"],
       skipan: ["settings"],
@@ -141,35 +142,26 @@ export default function Mimir({ goto, openWorkout }: { goto: (t: Tab, view?: Sag
 
   return (
     <div className="screen mimir-screen">
-      <header className="mimir-head">
-        {listing ? (
-          <button className="mimir-icon" aria-label="Back to the chat" onClick={() => { setView({ kind: "chat", id: lastChatId ?? null }); }}>
-            <span aria-hidden className="mimir-back">‹</span>
-          </button>
-        ) : (
-          <div className="mimir-mark" aria-hidden><IconWell /></div>
-        )}
-        <div className="mimir-head-text">
-          <div className="eyebrow">Mímir</div>
-          <h2 className="mimir-title">{heading}</h2>
-        </div>
+      <ScreenHeader
+        eyebrow="Mímir"
+        title={heading}
+        leading={listing ? <BackButton label="Back to the chat" onBack={() => { setView({ kind: "chat", id: lastChatId ?? null }); }} /> : undefined}
+      >
         {/* Spec: counsel.CHT-2, counsel.CHT-3 */}
         {!listing && (
-          <button className="mimir-icon" aria-label={`Chats · ${chats.length}`} onClick={() => { setView({ kind: "list", back: lastChatId }); }}>
+          <button className="head-btn mimir-icon" aria-label="Chats" onClick={() => { setView({ kind: "list", back: lastChatId }); }}>
             <IconChats />
-            {chats.length > 0 && <span className="mimir-count">{chats.length}</span>}
           </button>
         )}
         <button
-          className="mimir-icon"
+          className="head-btn mimir-icon"
           aria-label="New chat"
           disabled={!listing && view.id === null}
           onClick={() => { setView({ kind: "chat", id: null }); }}
         >
           <IconPlus />
         </button>
-        <SettingsGear />
-      </header>
+      </ScreenHeader>
 
       {missing !== null && (
         <button className="mimir-setup" onClick={() => { openSettings("mimir"); }}>
@@ -191,7 +183,7 @@ export default function Mimir({ goto, openWorkout }: { goto: (t: Tab, view?: Sag
                 </span>
               </button>
               <button
-                className="mimir-icon sm"
+                className="head-btn mimir-icon sm"
                 aria-label={`Delete ${chatTitle(data, c)}`}
                 disabled={turn.chatId === c.id && turn.busy !== null}
                 onClick={() => { setDeletingChat(c); }}

@@ -97,16 +97,22 @@ conventions are documented in [CLAUDE.md](CLAUDE.md).
 - **Garmin** (optional): with a Garmin Connect personal API key in Skipan,
   FTP follows your newest ride, watch activities fill the Saga, a Varg
   session shows the heart rate of the watch activity it overlaps, and the
-  Den shows last night's sleep, HRV and Body Battery. Read-only.
+  Den shows last night's sleep, HRV and Body Battery. Read-only. Varg
+  pulls a year of resting HR, HRV, sleep, stress, VO2max and weight, the
+  zones, and each recent activity's file, and the Saga's **Form** shows
+  your measured state: readiness against your own baseline, VO2max, FTP
+  and the power curve, aerobic decoupling and efficiency per steady
+  effort, heart-rate recovery, training load. Mímir reads the same numbers.
 - **Heart rate** — pair any Bluetooth heart rate source in Skipan (a band,
   or a watch broadcasting heart rate: anything with the standard Heart Rate
   Service). Guided workouts, for-time runs and rides connect it before the
   clock starts (like the bike), show the live rate, keep recording with
   the phone locked through a foreground service, and save each session's
-  average, maximum and trace. A dropout reconnects by itself and is
+  average, maximum and trace, and the finish screen measures your
+  60-second heart-rate recovery. A dropout reconnects by itself and is
   shown in red until it does. Rides can be steered by heart rate instead of watts:
-  Zone 2 · 40 holds you in heart-rate zone 2, using the zones copied from
-  Garmin Connect into Skipan, so Varg's zone 2 is the watch's.
+  Zone 2 · 40 holds you in heart-rate zone 2, using Garmin Connect's
+  zones (followed on sync, or typed in Skipan), so Varg's zone 2 is the watch's.
 - **Offline-first** — all data lives in an on-device SQLite database, owned by Rust.
 - **Day and night themes**: woad blue on weathered stone by day, on cold iron
   by night, with carved Norse styling. Skipan picks one or follows the phone.

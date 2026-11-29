@@ -365,9 +365,16 @@ joints and makes limbs shrink in the intermediate frames.
   blocks on the same song are one booking (`mergeRepeats`), so a song
   never crossfades into itself.
 - **The tabs.** Den (the calendar), Hunt (the programs), Mímir, Saga (Log,
-  Records and Lore: the exercise library with the music library inside).
+  Form, Records and Lore: the exercise library with the music library inside).
   Skipan is not a tab: it is the gear on the right of every screen's header
   (`ScreenHeader` / `SettingsGear`, SKP-1; Dial's ENT-3 and ENT-4 waived).
+- **One header.** Every screen's header is `ScreenHeader`: an optional
+  `BackButton`, eyebrow and a one-line title (22 px, ellipsis, never
+  wrapping), the screen's own 40 px `head-btn` buttons, the gear, and the
+  rune band under the whole row. Don't hand-build a header, add a mark
+  beside the title, or size a title per screen: the owner reads a
+  different header on each tab as a broken app. Pages one level down
+  (`PageHead`) are the same header with Back.
 - **The calendar.** Workouts planned for local days (`AppData.calendar`,
   the `calendar` table; `lib/calendar.ts`, .spec/calendar.json). Mímir
   plans with `schedule` / `unschedule`, or `save_program` with `day` for a
@@ -449,6 +456,29 @@ joints and makes limbs shrink in the intermediate frames.
   (`matchSessions`, tested in `scripts/garmin.test.ts`). Everything fetched
   is a re-fetchable cache in the settings store, not the training data. Sync
   failures stay on screen in red (Skipan, the Den's "Last night" card).
+  The sync pulls everything the Personal API offers that says something
+  about training (.spec/form.json): a year of days on the first sync, a
+  week overlapped after (`garmin-days.ts`: daily summaries, HRV with its
+  balanced band, sleep, VO2max, weight; range endpoints a month at a
+  time), the zones (followed like FTP, `followZones`) and Fitness Age,
+  and per activity of the last 90 days its detail and, for long efforts
+  with heart rate and an output, its original file. The file is a ZIP of
+  a FIT file, decoded and measured in a Web Worker (`fit.ts`,
+  `fit-worker.ts`): only the numbers are kept (decoupling, EF, VI), never
+  the series. Each reader is pure and tested (`scripts/form.test.ts`, with
+  a FIT and ZIP writer of its own); every part fails on its own, named.
+- **Form.** [`src/lib/form.ts`](src/lib/form.ts) turns that record and
+  the sessions into the owner's form: readiness against the owner's own
+  28-day median, flags (labels with their numbers, thresholds as named
+  constants), engine, recovery, load, body. `currentForm` (`form-now.ts`)
+  is the one entry: Mímir's `get_form` and the Saga's Form read the same
+  numbers. Heart-rate recovery is Varg's own: after a guided, for-time or
+  ride workout with the strap, `useHeartRate` keeps reading for 60 s and
+  saves the end and +60 s readings on the session (`heartRate.recovery`),
+  shown counting down on the finish screen (`RecoveryLine`). The strap's
+  service queues every beat with its time, so a locked phone still gets
+  the right reading. A metric goes into form.ts, never into a screen or
+  into Mímir's prompt as arithmetic.
 - **Heart rate.** The chest strap is its own plugin
   ([`src-tauri/plugins/varg-hr`](src-tauri/plugins/varg-hr)), built like the
   bike: native code scans, connects, reconnects and queues raw 0x2A37

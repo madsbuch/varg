@@ -41,7 +41,7 @@ import { loadMixChoice, resolveMix } from "../lib/music-choice";
 import { mainEnergy, openSections, sectionsPlan, templateById } from "../lib/workout-music";
 import { INTENSITY_NAMES } from "../lib/songs";
 import { musicProfileFor } from "../lib/music";
-import { useHeartRate } from "./HeartRate";
+import { RecoveryLine, useHeartRate } from "./HeartRate";
 import { Slot, TopTitle } from "./TopBar";
 import { HR_ZONE_NAMES, hrZoneOf, hrZoneRange, loadHrZones } from "../lib/hr";
 import "./WodPlayer.css";
@@ -489,6 +489,7 @@ export default function RidePlayer({ config, onClose }: { config: RideConfig; on
                     : `${formatSeconds(seconds - previousBest)} behind your best of ${formatSeconds(previousBest)}.`}
             </div>
           )}
+          <RecoveryLine recovery={hr.recovery} />
           <div className="ride-stats">
             <div><strong>{Math.round(kcal)}</strong><span>kcal</span></div>
             <div><strong>{Math.round(avg)}</strong><span>avg W</span></div>

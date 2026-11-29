@@ -1,0 +1,55 @@
+{
+  "$schema": "https://raw.githubusercontent.com/madsbuch/better-github/main/schema/spec.schema.json",
+  "title": "Form",
+  "summary": "The owner's current performance, measured from Garmin and the strap, for Mímir and the Saga.",
+  "order": 6,
+  "description": "The owner trains for an engine: resistance, Varg circuits and cardio. Whether a week can take more depends on numbers the watch already has and a few only Varg can measure. Form pulls everything Garmin's Personal API gives, adds what Varg's own strap measures, and turns it into metrics against the owner's own baseline. Mímir reads them instead of giving general advice; the Saga shows them.",
+  "stories": [
+    {
+      "id": "FRM-US-1",
+      "as": "an athlete stacking lifting, circuits and cardio",
+      "want": "my trainer to judge my engine and recovery from my own numbers",
+      "soThat": "the plan follows what my body shows, not general advice",
+      "requirements": ["#FRM-1", "#FRM-2", "#FRM-3", "#FRM-4", "#FRM-5", "#FRM-6"]
+    },
+    {
+      "id": "FRM-US-2",
+      "as": "someone who wants to see whether it is working",
+      "want": "my readiness, engine, recovery and load on one screen",
+      "soThat": "I see the trend myself before I ask",
+      "requirements": ["#FRM-7"]
+    }
+  ],
+  "requirements": [
+    {
+      "id": "FRM-1",
+      "text": "On sync the app keeps a day-by-day record from Garmin, a year back on the first sync and a week overlapped after: resting, minimum and maximum heart rate, HRV with its balanced band, sleep with its stages, score and need, sleeping heart rate and respiration, stress, Body Battery, SpO2, intensity minutes, steps, VO2max (running and cycling) and weight; plus the heart-rate zones and Fitness Age. Each part that fails is named, with why; the rest still lands."
+    },
+    {
+      "id": "FRM-2",
+      "text": "For each watch activity of the last 90 days the app reads its detail once (the watch's recovery heart rate, RPE, feel, lactate-threshold heart rate), and its summary keeps training effect, training load, TSS, VO2max and the power curve. A failed read is shown and tried again a day later."
+    },
+    {
+      "id": "FRM-3",
+      "text": "For a recent activity with heart rate and power or distance that is long enough to judge, the app reads its original file and measures, after a 5-minute warm-up: the efficiency factor, the aerobic decoupling of the first half against the second, and the variability index. Only those numbers are kept. The file is read off the UI thread."
+    },
+    {
+      "id": "FRM-4",
+      "text": "The app computes the owner's form from that record and its own sessions: each readiness number against the owner's 28-day median, flags for what is out of range (resting heart rate 5 bpm over, HRV under the balanced band, sleep score under 60, acute load over 1.5× chronic), the VO2max change over 90 days, FTP, its estimate from the best 20 minutes, W/kg and the power curve, efficiency of steady efforts over the last 4 weeks against the 8 before, heart-rate recovery, training load, and weight."
+    },
+    {
+      "id": "FRM-5",
+      "text": "After a guided workout, a for-time workout or a ride with the strap, the finish screen measures heart-rate recovery: the strap's reading at the end and 60 seconds later, counted down on screen and saved on the session. A reading missing at either moment is shown as lost, never guessed.",
+      "related": ["#FRM-4"]
+    },
+    {
+      "id": "FRM-6",
+      "text": "Mímir reads the form with a read tool and quotes its numbers when it judges the owner's engine, recovery or readiness; it says what is missing instead of filling the gap with general advice.",
+      "related": ["#counsel.ACT-1", "#MIM-1"]
+    },
+    {
+      "id": "FRM-7",
+      "text": "The Saga's Form shows the form as numbers with their trend: readiness, engine, decoupling per steady effort, recovery, load and body. What Garmin did not deliver is named in red."
+    }
+  ]
+}

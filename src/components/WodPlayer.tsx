@@ -40,7 +40,7 @@ import { IconCheck, IconClose, IconVoice } from "./icons";
 import { useWorkoutWakeLock } from "./battle-track";
 import { useWorkoutMusic } from "./workout-music";
 import { mainEnergy, templateById, wodSections } from "../lib/workout-music";
-import { useHeartRate } from "./HeartRate";
+import { RecoveryLine, useHeartRate } from "./HeartRate";
 import { Slot, TopTitle } from "./TopBar";
 import { formatSeconds } from "../lib/units";
 import "./WodPlayer.css";
@@ -430,6 +430,7 @@ export default function WodPlayer({
           <div className="muted" style={{ textAlign: "center" }}>
             Recorded time · only performed intervals are saved
           </div>
+          <RecoveryLine recovery={hr.recovery} />
         </div>
         <div className="wod-controls">
           {!hasWork ? (

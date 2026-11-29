@@ -7,7 +7,16 @@
  * - the watch's activities, for the Saga and for heart rate on Varg
  *   sessions (matched by overlapping time, never by start time: the watch
  *   and Varg are started independently),
- * - last night's readiness for the Den: sleep, HRV, Body Battery, resting HR.
+ * - last night's readiness for the Den: sleep, HRV, Body Battery, resting HR,
+ * - a year of days (garmin-days.ts): resting HR, HRV with its baseline,
+ *   sleep and its stages, stress, Body Battery, respiration, SpO2,
+ *   intensity minutes, VO2max, weight; the heart-rate zones (which Varg
+ *   follows, like FTP) and Fitness Age,
+ * - per recent activity, its detail (recovery heart rate, RPE) and its
+ *   FIT file, measured in a worker for decoupling and efficiency (fit.ts).
+ *
+ * form.ts turns all of it into the performance metrics Mímir and the
+ * Saga's Form read (.spec/form.json).
  *
  * Everything fetched is cached on the device, so the Den and the Saga
  * render offline. It is derived data and can always be fetched again,
@@ -25,13 +34,23 @@ import type { Session } from "../types";
 import { kvGet, kvRead, kvRemove, kvSet } from "./kv";
 import { z } from "zod";
 import { parseAs, parseJsonAs } from "./schema";
+import {
+  FitnessAgeSchema, GarminDaySchema, GarminDetailSchema, GarminZonesSchema, RawActivityDetail, RawDailiesV2, RawHrvRange,
+  RawWeightRange, defaultZones, isDetailStale, kg, mergeDays, readDailies, readDetail, readFitnessAge, readHrvRange, readSleeps,
+  readVo2, readWeights, readZones, spans, type DayPatch, type GarminDetail,
+} from "./garmin-days";
+import { readFitMetrics } from "./fit-reader";
+import { MIN_ANALYSED_S, WARMUP_S } from "./fit";
+import { hrZonesProblem, loadHrZones, saveHrZones } from "./hr";
 
 const BASE = "https://personal.connectapi.garmin.com";
 const TOKEN_PATH = "/personalapitoken-service/personal-api/personal-api-key/token";
 
 const KEY_KEY = "varg.garmin.key";
 const TOKEN_KEY = "varg.garmin.token";
-const STATE_KEY = "varg.garmin.state.v1";
+/** v2 holds the days, zones and details; a v1 cache is dropped and fetched again in full. */
+const STATE_KEY = "varg.garmin.state.v2";
+const OLD_STATE_KEY = "varg.garmin.state.v1";
 
 /** Re-sync on open or return at most this often; Sync now ignores it. */
 const SYNC_EVERY_MS = 15 * 60 * 1000;
@@ -40,6 +59,14 @@ const FIRST_SYNC_DAYS = 365;
 const RESYNC_OVERLAP_DAYS = 3;
 const PAGE = 99;
 const MAX_PAGES = 20;
+/** The days are fetched again this far back on every sync: last night's numbers settle late. */
+const DAYS_OVERLAP = 7;
+/** Garmin's range endpoints answer at most about a month at a time. */
+const SPAN_DAYS = 28;
+/** Activities this recent get their detail and file read. */
+export const DETAIL_DAYS = 90;
+/** Details read per sync; the rest follow on the next. */
+const DETAILS_PER_SYNC = 30;
 
 // --- What Varg keeps ---------------------------------------------------------
 
@@ -60,6 +87,39 @@ const GarminActivitySchema = z.strictObject({
   normPower: z.number().optional(),
   /** Seconds in heart-rate zones 1-5. */
   hrZones: z.array(z.number()).optional(),
+  /** Garmin's training effect, 0-5, and its label ("TEMPO", "VO2MAX"…). */
+  aerobicTe: z.number().optional(),
+  anaerobicTe: z.number().optional(),
+  teLabel: z.string().optional(),
+  /** Garmin's training load (EPOC) for the activity. */
+  load: z.number().optional(),
+  tss: z.number().optional(),
+  intensityFactor: z.number().optional(),
+  /** VO2max and lactate-threshold heart rate as measured in it. */
+  vo2max: z.number().optional(),
+  ltHr: z.number().optional(),
+  /** Best average power over [seconds, watts]: the activity's power curve. */
+  bestPower: z.array(z.tuple([z.number(), z.number()])).optional(),
+  /** rpm on the bike, steps per minute running. */
+  avgCadence: z.number().optional(),
+  /** m/s */
+  avgSpeed: z.number().optional(),
+  elevationGain: z.number().optional(),
+  avgRespiration: z.number().optional(),
+  /** Body Battery spent (negative) during it. */
+  bodyBattery: z.number().optional(),
+  moderateMinutes: z.number().optional(),
+  vigorousMinutes: z.number().optional(),
+  /** Strength: what the watch counted. */
+  reps: z.number().optional(),
+  sets: z.number().optional(),
+  exerciseSets: z.array(z.strictObject({
+    category: z.string(),
+    reps: z.number().optional(),
+    sets: z.number().optional(),
+    /** kg */
+    maxWeight: z.number().optional(),
+  })).optional(),
 });
 export type GarminActivity = z.infer<typeof GarminActivitySchema>;
 
@@ -106,16 +166,30 @@ const GarminStateSchema = z.strictObject({
   problems: z.array(z.string()).optional(),
   /** Take FTP from Garmin. On by default; off keeps the FTP typed in Skipan. */
   followFtp: z.boolean(),
+  /** The day-by-day record, oldest first (garmin-days.ts). */
+  days: z.array(GarminDaySchema),
+  /** Parts of the days' sync that failed, each with why: shown in red. */
+  dayErrors: z.array(z.string()).optional(),
+  zones: z.array(GarminZonesSchema).optional(),
+  /** Take the heart-rate zones from Garmin. On by default; off keeps the zones typed in Skipan. */
+  followZones: z.boolean(),
+  fitnessAge: FitnessAgeSchema.optional(),
+  /** Per activity, what its detail and file add. */
+  details: z.array(GarminDetailSchema),
   syncing: z.boolean(),
 });
 export type GarminState = z.infer<typeof GarminStateSchema>;
 
-const EMPTY: GarminState = { activities: [], followFtp: true, syncing: false };
+const EMPTY: GarminState = { activities: [], followFtp: true, days: [], followZones: true, details: [], syncing: false };
 
 /** The cache as stored. Unreadable, it is fetched again (and named in red). */
 function readState(): GarminState {
   const stored = kvRead(STATE_KEY, GarminStateSchema);
-  return stored ? { ...stored, syncing: false } : EMPTY;
+  if (stored) return { ...stored, syncing: false };
+  // The v1 cache had no days, zones or details: start over and fetch a year.
+  const old = kvRead(OLD_STATE_KEY, z.object({ followFtp: z.boolean() }));
+  try { kvRemove(OLD_STATE_KEY); } catch { /* ignore */ }
+  return old ? { ...EMPTY, followFtp: old.followFtp } : EMPTY;
 }
 
 let state: GarminState = readState();
@@ -151,6 +225,23 @@ export function setFollowFtp(on: boolean): void {
   if (on && state.ftp) saveFtp(state.ftp.watts);
 }
 
+/** Follow Garmin's heart-rate zones (its default set), or keep the ones typed in Skipan. */
+export function setFollowZones(on: boolean): void {
+  setState({ followZones: on });
+  if (on) applyZones();
+}
+
+/** Garmin's default zones into Varg's, when followed and readable. */
+function applyZones(): void {
+  const z = state.zones ? defaultZones(state.zones) : undefined;
+  if (!state.followZones || !z) return;
+  const zones = { floors: z.floors, max: z.max };
+  if (hrZonesProblem(zones) !== null) return;
+  const now = loadHrZones();
+  if (now?.max === zones.max && now.floors.every((f, i) => f === zones.floors[i])) return;
+  saveHrZones(zones);
+}
+
 // --- The key -------------------------------------------------------------------
 
 export function loadGarminKey(): string {
@@ -171,7 +262,7 @@ export function saveGarminKey(key: string): void {
   } catch {
     // ignore
   }
-  if (!k) setState({ ...EMPTY, followFtp: state.followFtp });
+  if (!k) setState({ ...EMPTY, followFtp: state.followFtp, followZones: state.followZones });
 }
 
 // --- Auth ---------------------------------------------------------------------
@@ -235,6 +326,17 @@ async function get<S extends z.ZodType>(token: string, path: string, schema: S, 
   return parsed.value;
 }
 
+/** GET a Garmin path as bytes (the activity file). */
+async function getBytes(token: string, path: string): Promise<Uint8Array> {
+  const res = await httpFetch(`${BASE}${path}`, { headers: { Accept: "*/*", Authorization: `Bearer ${token}` } });
+  if (res.status === 401) {
+    try { kvRemove(TOKEN_KEY); } catch { /* ignore */ }
+    throw new Error("Garmin rejected the token");
+  }
+  if (!res.ok) throw new Error(`Garmin ${path.split("/")[1] ?? path}: HTTP ${res.status}`);
+  return new Uint8Array(await res.arrayBuffer());
+}
+
 // --- Parsing --------------------------------------------------------------------
 
 /** The local calendar date, yyyy-MM-dd. */
@@ -276,6 +378,28 @@ const RawActivitySchema = z.object({
   hrTimeInZone_3: num,
   hrTimeInZone_4: num,
   hrTimeInZone_5: num,
+  aerobicTrainingEffect: num,
+  anaerobicTrainingEffect: num,
+  trainingEffectLabel: z.string().nullish(),
+  activityTrainingLoad: num,
+  trainingStressScore: num,
+  intensityFactor: num,
+  vO2MaxValue: num,
+  lactateThresholdBpm: num,
+  maxAvgPower_1: num, maxAvgPower_5: num, maxAvgPower_10: num, maxAvgPower_30: num, maxAvgPower_60: num,
+  maxAvgPower_120: num, maxAvgPower_300: num, maxAvgPower_600: num, maxAvgPower_1200: num, maxAvgPower_1800: num,
+  maxAvgPower_3600: num, maxAvgPower_7200: num,
+  averageBikingCadenceInRevPerMinute: num,
+  averageRunningCadenceInStepsPerMinute: num,
+  averageSpeed: num,
+  elevationGain: num,
+  avgRespirationRate: num,
+  differenceBodyBattery: num,
+  moderateIntensityMinutes: num,
+  vigorousIntensityMinutes: num,
+  totalReps: num,
+  totalSets: num,
+  summarizedExerciseSets: z.array(z.object({ category: z.string().nullish(), reps: num, sets: num, maxWeight: num })).nullish(),
 });
 const RawDetailSchema = z.object({ summaryDTO: z.object({ functionalThresholdPower: num }).nullish() });
 const RawSleepCore = z.object({
@@ -308,6 +432,16 @@ export function readActivity(raw: unknown): { activity?: GarminActivity; problem
   const zones = [a.hrTimeInZone_1, a.hrTimeInZone_2, a.hrTimeInZone_3, a.hrTimeInZone_4, a.hrTimeInZone_5].map((z) => has(z) ?? 0);
   const name = has_s(a.activityName);
   const meters = has(a.distance);
+  const curve: [number, number | null | undefined][] = [
+    [1, a.maxAvgPower_1], [5, a.maxAvgPower_5], [10, a.maxAvgPower_10], [30, a.maxAvgPower_30], [60, a.maxAvgPower_60],
+    [120, a.maxAvgPower_120], [300, a.maxAvgPower_300], [600, a.maxAvgPower_600], [1200, a.maxAvgPower_1200],
+    [1800, a.maxAvgPower_1800], [3600, a.maxAvgPower_3600], [7200, a.maxAvgPower_7200],
+  ];
+  const bestPower = curve.flatMap(([s, w]): [number, number][] => (w !== null && w !== undefined && w > 0 ? [[s, w]] : []));
+  const sets = (a.summarizedExerciseSets ?? []).flatMap((x) => {
+    const category = has_s(x.category);
+    return category === undefined ? [] : [{ category, reps: has(x.reps), sets: has(x.sets), maxWeight: kg(has(x.maxWeight)) }];
+  });
   return {
     activity: {
       id,
@@ -323,6 +457,25 @@ export function readActivity(raw: unknown): { activity?: GarminActivity; problem
       avgPower: has(a.avgPower),
       normPower: has(a.normPower),
       hrZones: zones.some((z) => z > 0) ? zones : undefined,
+      aerobicTe: has(a.aerobicTrainingEffect),
+      anaerobicTe: has(a.anaerobicTrainingEffect),
+      teLabel: has_s(a.trainingEffectLabel),
+      load: has(a.activityTrainingLoad),
+      tss: has(a.trainingStressScore),
+      intensityFactor: has(a.intensityFactor),
+      vo2max: has(a.vO2MaxValue),
+      ltHr: has(a.lactateThresholdBpm),
+      bestPower: bestPower.length > 0 ? bestPower : undefined,
+      avgCadence: has(a.averageBikingCadenceInRevPerMinute) ?? has(a.averageRunningCadenceInStepsPerMinute),
+      avgSpeed: has(a.averageSpeed),
+      elevationGain: has(a.elevationGain),
+      avgRespiration: has(a.avgRespirationRate),
+      bodyBattery: has(a.differenceBodyBattery),
+      moderateMinutes: has(a.moderateIntensityMinutes),
+      vigorousMinutes: has(a.vigorousIntensityMinutes),
+      reps: has(a.totalReps),
+      sets: has(a.totalSets),
+      exerciseSets: sets.length > 0 ? sets : undefined,
     },
   };
 }
@@ -471,6 +624,126 @@ async function fetchReadiness(token: string): Promise<GarminReadiness> {
   return r;
 }
 
+/** `day` moved by `n` local days. */
+function shiftDay(day: string, n: number): string {
+  const [y, m, d] = day.split("-").map((x) => Number.parseInt(x, 10));
+  return localDate(new Date(y ?? 1970, (m ?? 1) - 1, (d ?? 1) + n, 12).getTime());
+}
+
+/** A year back on the first sync (Garmin's daily summaries answer at most a year). */
+const DAY_HISTORY = 364;
+
+/**
+ * The day-by-day record since the last sync (a week overlapped), or a year
+ * on the first. Each part, and each month of a part, fails on its own and
+ * says so; the rest still lands.
+ */
+// Spec: FRM-1
+async function syncDays(token: string): Promise<{ patches: DayPatch[]; errors: string[] }> {
+  const today = localDate(Date.now());
+  const last = state.days[state.days.length - 1]?.date;
+  const from = last === undefined ? shiftDay(today, -DAY_HISTORY) : shiftDay(last < today ? last : today, -DAYS_OVERLAP);
+  const patches: DayPatch[] = [];
+  const errors: string[] = [];
+  const part = async (what: string, fn: () => Promise<{ values: DayPatch[]; problems: string[] }>) => {
+    try {
+      const r = await fn();
+      patches.push(...r.values);
+      if (r.problems.length > 0) errors.push(`${what}: ${r.problems.length} unreadable (${r.problems[0] ?? ""})`);
+    } catch (e) {
+      errors.push(`${what}: ${errorText(e)}`);
+    }
+  };
+  const monthly = (what: string, fn: (a: string, b: string) => Promise<{ values: DayPatch[]; problems: string[] }>) =>
+    (async () => {
+      for (const [a, b] of spans(from, today, SPAN_DAYS, shiftDay)) await part(`${what} ${a}`, () => fn(a, b));
+    })();
+  await Promise.all([
+    part("Daily summaries", async () => readDailies(await get(token, "/usersummary-service/v2/dailysummaries", RawDailiesV2, { startDate: from, endDate: today }))),
+    monthly("HRV", async (a, b) => readHrvRange(await get(token, `/hrv-service/hrv/daily/${a}/${b}`, RawHrvRange))),
+    monthly("Sleep", async (a, b) => readSleeps(await get(token, "/sleep-service/sleep/dailySleepSummariesByDate", z.array(z.unknown()), { startDate: a, endDate: b }))),
+    monthly("VO2max", async (a, b) => readVo2(await get(token, `/metrics-service/metrics/maxmet/daily/${a}/${b}`, z.array(z.unknown())))),
+    part("Weight", async () => readWeights(await get(token, `/weight-service/weight/range/${from}/${today}`, RawWeightRange))),
+  ]);
+  return { patches, errors };
+}
+
+/** Heart-rate zones and Fitness Age: small, fetched whole every sync. */
+async function fetchProfile(token: string): Promise<{ zones?: GarminState["zones"]; fitnessAge?: GarminState["fitnessAge"]; errors: string[] }> {
+  const errors: string[] = [];
+  const out: { zones?: GarminState["zones"]; fitnessAge?: GarminState["fitnessAge"]; errors: string[] } = { errors };
+  await Promise.all([
+    (async () => {
+      try {
+        const r = readZones(await get(token, "/biometric-service/heartRateZones/v2", z.array(z.unknown())));
+        if (r.values.length > 0) out.zones = r.values;
+        if (r.problems.length > 0) errors.push(`Zones: ${r.problems[0] ?? ""}`);
+      } catch (e) { errors.push(`Zones: ${errorText(e)}`); }
+    })(),
+    (async () => {
+      try {
+        const r = readFitnessAge(await get(token, `/fitnessage-service/fitnessage/v2/${localDate(Date.now())}`, z.array(z.unknown()), { fullHistoryScan: "true" }));
+        if (r.value) out.fitnessAge = r.value;
+        if (r.problems.length > 0) errors.push(`Fitness Age: ${r.problems[0] ?? ""}`);
+      } catch (e) { errors.push(`Fitness Age: ${errorText(e)}`); }
+    })(),
+  ]);
+  return out;
+}
+
+/**
+ * Worth reading the file of: steady-state work long enough to judge drift,
+ * with heart rate and an output (power, or distance for speed).
+ */
+export function wantsStream(a: GarminActivity): boolean {
+  return a.avgHr !== undefined && a.seconds >= WARMUP_S + MIN_ANALYSED_S && (a.avgPower !== undefined || a.meters !== undefined);
+}
+
+/** The recent activities still to read in detail, newest first. */
+export function detailsDue(activities: readonly GarminActivity[], details: readonly GarminDetail[], now: number): GarminActivity[] {
+  const byId = new Map(details.map((d) => [d.id, d]));
+  return activities
+    .filter((a) => a.start >= now - DETAIL_DAYS * 864e5)
+    .filter((a) => {
+      const d = byId.get(a.id);
+      return d === undefined || isDetailStale(d, now);
+    })
+    .sort((a, b) => b.start - a.start)
+    .slice(0, DETAILS_PER_SYNC);
+}
+
+/** One activity's detail and, when it is worth it, its file, measured in the worker. */
+// Spec: FRM-2, FRM-3
+async function readActivityDetail(token: string, a: GarminActivity): Promise<GarminDetail> {
+  const at = new Date().toISOString();
+  try {
+    const detail = readDetail(await get(token, `/activity-service/activity/${a.id}`, RawActivityDetail));
+    if (!wantsStream(a)) return { id: a.id, at, ...detail };
+    try {
+      const stream = await readFitMetrics(await getBytes(token, `/download-service/files/activity/${a.id}`));
+      return { id: a.id, at, ...detail, stream };
+    } catch (e) {
+      return { id: a.id, at, ...detail, problem: `${a.name}: file: ${errorText(e)}` };
+    }
+  } catch (e) {
+    return { id: a.id, at, problem: `${a.name}: ${errorText(e)}` };
+  }
+}
+
+async function syncDetails(token: string, activities: readonly GarminActivity[]): Promise<GarminDetail[]> {
+  const due = detailsDue(activities, state.details, Date.now());
+  const read: GarminDetail[] = [];
+  // Two at a time: Garmin is a personal API, not a bulk export.
+  for (let i = 0; i < due.length; i += 2) {
+    read.push(...await Promise.all(due.slice(i, i + 2).map((a) => readActivityDetail(token, a))));
+  }
+  const byId = new Map(state.details.map((d) => [d.id, d]));
+  for (const d of read) byId.set(d.id, d);
+  // Details of activities gone from the cache go with them.
+  const ids = new Set(activities.map((a) => a.id));
+  return [...byId.values()].filter((d) => ids.has(d.id));
+}
+
 let running: Promise<void> | null = null;
 
 /**
@@ -489,18 +762,25 @@ export function syncGarmin(force = false): Promise<void> {
     setState({ syncing: true, lastAttempt: new Date().toISOString() });
     try {
       const token = await bearer(key);
-      const [synced, readiness, ftp] = await Promise.all([
+      const [synced, readiness, ftp, days, profile] = await Promise.all([
         syncActivities(token),
         fetchReadiness(token),
         fetchFtp(token).then(
           (f) => ({ ok: f }),
           (e: unknown) => ({ err: errorText(e) }),
         ),
+        syncDays(token),
+        fetchProfile(token),
       ]);
+      const dayErrors = [...days.errors, ...profile.errors];
       const patch: Partial<GarminState> = {
         activities: synced.activities,
         problems: synced.problems.length > 0 ? synced.problems : undefined,
         readiness,
+        days: mergeDays(state.days, days.patches),
+        dayErrors: dayErrors.length > 0 ? dayErrors : undefined,
+        zones: profile.zones ?? state.zones,
+        fitnessAge: profile.fitnessAge ?? state.fitnessAge,
         lastSync: new Date().toISOString(),
         error: undefined,
       };
@@ -512,6 +792,9 @@ export function syncGarmin(force = false): Promise<void> {
         patch.ftpError = ftp.err;
       }
       setState(patch);
+      applyZones();
+      // The details come second: the Den and the Saga have the rest meanwhile.
+      setState({ details: await syncDetails(token, synced.activities) });
     } catch (e) {
       setState({ error: errorText(e) });
     } finally {

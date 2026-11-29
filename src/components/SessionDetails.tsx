@@ -99,6 +99,15 @@ export function SessionDetails({ session, onClose }: { session: Session; onClose
             the strap itself is shown only when the watch has none: the
             watch was not started, or the activity has no heart rate. */}
         {session.heartRate && watch?.avgHr == null && <HeartRateCard hr={session.heartRate} />}
+        {/* Recovery is the strap's alone: the watch stops recording at the end. */}
+        {session.heartRate?.recovery && watch?.avgHr != null && (
+          <div className="card recovery-card" style={{ marginTop: 12 }}>
+            <strong>HRR</strong>
+            <span className="muted">
+              <strong style={{ color: "var(--text)" }}>{session.heartRate.recovery.start - session.heartRate.recovery.after60}</strong> bpm in 60 s · {session.heartRate.recovery.start} → {session.heartRate.recovery.after60}
+            </span>
+          </div>
+        )}
 
         {prs.length > 0 && (
           <>

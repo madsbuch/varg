@@ -7,6 +7,7 @@ import { Segmented, Stat } from "../components/ui";
 import { ScreenHeader } from "../components/ScreenHeader";
 import Library from "./Library";
 import Records from "./Records";
+import Form from "./Form";
 import { IconScroll } from "../components/icons";
 import { WatchDetails, WatchRow } from "../components/Watch";
 import { matchSessions, useGarmin, type GarminActivity } from "../lib/garmin";
@@ -41,7 +42,7 @@ export function SessionRow({ session, watch, onOpen }: {
   );
 }
 
-export type SagaView = "sessions" | "records" | "lore";
+export type SagaView = "sessions" | "form" | "records" | "lore";
 
 type Entry =
   | { kind: "session"; at: number; session: Session }
@@ -49,7 +50,7 @@ type Entry =
 
 /**
  * Saga: the athlete's story. Every finished session, newest first and
- * grouped by month (Log), the personal records they set (Records), and
+ * grouped by month (Log), the measured form (Form), the personal records they set (Records), and
  * the lore: the exercise library with the music library inside it.
  */
 export default function History({ view, setView }: {
@@ -104,12 +105,13 @@ export default function History({ view, setView }: {
 
   const header = (
     <>
-      <ScreenHeader eyebrow="Saga · Old Norse for story" title={view === "records" ? "Great deeds" : view === "lore" ? "Lore" : "Every hunt"} />
+      <ScreenHeader eyebrow="Saga · Old Norse for story" title={view === "records" ? "Great deeds" : view === "lore" ? "Lore" : view === "form" ? "Form" : "Every hunt"} />
       <div style={{ marginBottom: 16 }}>
         <Segmented
           value={view}
           options={[
             { value: "sessions", label: "Log" },
+            { value: "form", label: "Form" },
             { value: "records", label: "Records" },
             { value: "lore", label: "Lore" },
           ]}
@@ -124,7 +126,7 @@ export default function History({ view, setView }: {
     <div className="screen">
       {header}
 
-      {view === "records" ? <Records /> : <>
+      {view === "records" ? <Records /> : view === "form" ? <Form /> : <>
 
       <div className="stat-grid">
         <Stat n={finished.length + watchOnly.length} l="Sessions" />

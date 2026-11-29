@@ -16,9 +16,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { HeartRate, Session } from "../types";
 import {
-  connectStrap, hrZoneOf, HrRecorder, loadHrZones, loadStrap, readHr, requestHrPermission, saveStrap, scanStraps,
-  setHrWorkout, STALE_MS, startHrService, withHeartRate,
+  connectStrap, hrZoneOf, HrRecorder, loadHrZones, loadStrap, readHr, RECOVERY_S, requestHrPermission, saveStrap, scanStraps,
+  setHrWorkout, STALE_MS, startHrService, withHeartRate, withRecovery,
 } from "../lib/hr";
+import { useApp } from "../lib/app-context";
 import type { FoundStrap, HrRead } from "../lib/hr";
 import { formatSeconds } from "../lib/units";
 import { Sheet } from "./ui";
@@ -46,7 +47,18 @@ export interface HrLive {
   pull: () => Promise<void>;
   /** Heart rate at wall-clock ms `t`, or null without a fresh reading. */
   at: (t: number) => number | null;
+  /** The minute after the workout (RecoveryLine). Null without a strap reading at the end. */
+  recovery: Recovery | null;
 }
+
+/**
+ * Heart-rate recovery after the workout: the strap is read for RECOVERY_S
+ * more seconds, and the drop is saved on the session (FRM-5).
+ */
+export type Recovery =
+  | { phase: "measuring"; left: number; start: number; bpm: number | null }
+  | { phase: "done"; start: number; after60: number }
+  | { phase: "lost"; start: number };
 
 /** A connected strap that has sent nothing for this long is a problem, not a wait. */
 const SILENT_MS = 8000;
@@ -96,6 +108,10 @@ export function useHeartRate(title: string, done: boolean, enabled: boolean): Hr
     return next;
   }, []);
   const pull = useCallback(() => read().then(() => undefined, () => undefined), [read]);
+  const { update } = useApp();
+  // The sessions this recording was attached to: the recovery lands on them.
+  const attached = useRef<string[]>([]);
+  const [recovery, setRecovery] = useState<Recovery | null>(null);
   const at = useCallback((t: number) => rec.current.at(t), []);
 
   useEffect(() => {
@@ -140,10 +156,78 @@ export function useHeartRate(title: string, done: boolean, enabled: boolean): Hr
     setProblem(null);
     setAttempt((a) => a + 1);
   }, []);
-  const attach = useCallback((s: Session) => withHeartRate(s, strap ? rec.current : null), [strap]);
+  const attach = useCallback((s: Session) => {
+    attached.current.push(s.id);
+    return withHeartRate(s, strap ? rec.current : null);
+  }, [strap]);
+
+  // The minute after the end: keep reading, then save the drop. The strap's
+  // service queues every beat with its time, so a locked phone loses nothing:
+  // the reading at end + 60 s is taken from the queue when Varg wakes.
+  // Spec: FRM-5
+  useEffect(() => {
+    if (!strap || !done) return;
+    let alive = true;
+    live.current = true;
+    const endAt = Date.now();
+    const target = endAt + RECOVERY_S * 1000;
+    let start: number | null = null;
+    const tick = () => {
+      read()
+        .then(() => {
+          if (!alive) return;
+          const now = Date.now();
+          start ??= rec.current.at(endAt);
+          if (start === null) { setRecovery(null); clearInterval(id); return; }
+          if (now < target) {
+            setRecovery({ phase: "measuring", left: Math.ceil((target - now) / 1000), start, bpm: rec.current.current(now) });
+            return;
+          }
+          clearInterval(id);
+          const after60 = rec.current.at(target);
+          if (after60 === null) { setRecovery({ phase: "lost", start }); return; }
+          const r = { start, after60 };
+          setRecovery({ phase: "done", ...r });
+          for (const sid of attached.current) update((d) => withRecovery(d, sid, r));
+        })
+        .catch(() => { if (alive) setRecovery(null); });
+    };
+    const id = setInterval(tick, 1000);
+    tick();
+    return () => {
+      alive = false;
+      live.current = false;
+      clearInterval(id);
+    };
+  }, [strap, done, read, update]);
 
   const zone = bpm !== null && zones ? hrZoneOf(bpm, zones) : null;
-  return { paired: strap !== null, bpm, zone, problem: setupError ?? problem, status, retry, attach, pull, at };
+  return { paired: strap !== null, bpm, zone, problem: setupError ?? problem, status, retry, attach, pull, at, recovery };
+}
+
+/**
+ * The finish screen's minute of recovery: stand still, watch the drop.
+ * "Recovery · 0:42 · 158 → 131", then "HRR 37 bpm". Lost readings say so in red.
+ */
+// Spec: FRM-5
+export function RecoveryLine({ recovery }: { recovery: Recovery | null }) {
+  if (!recovery) return null;
+  if (recovery.phase === "lost") return <div className="recovery-line problem">HRR lost · no reading at 60 s</div>;
+  if (recovery.phase === "done") {
+    return (
+      <div className="recovery-line done">
+        <span className="recovery-label">HRR</span>
+        <strong>{recovery.start - recovery.after60}</strong> bpm
+        <span className="recovery-sub">{recovery.start} → {recovery.after60}</span>
+      </div>
+    );
+  }
+  return (
+    <div className="recovery-line">
+      <span className="recovery-label">Recovery · {formatSeconds(recovery.left)}</span>
+      <span className="recovery-sub">{recovery.start} → {recovery.bpm ?? "—"}</span>
+    </div>
+  );
 }
 
 
@@ -231,6 +315,7 @@ export function HeartRateCard({ hr }: { hr: HeartRate }) {
         <strong>Heart rate</strong>
         <span className="muted" style={{ fontSize: 14 }}>
           avg <strong style={{ color: "var(--text)" }}>{hr.avg}</strong> · max <strong style={{ color: "var(--text)" }}>{hr.max}</strong> bpm
+          {hr.recovery && <> · HRR <strong style={{ color: "var(--text)" }}>{hr.recovery.start - hr.recovery.after60}</strong></>}
         </span>
       </div>
       {values.length > 1 && (

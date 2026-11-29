@@ -135,6 +135,12 @@ export const HeartRateSchema = z.strictObject({
   every: z.number(),
   /** Average bpm per `every` seconds from the start; 0 = no reading. */
   trace: z.array(z.number()),
+  /**
+   * Heart-rate recovery: the strap's bpm when the workout ended and 60 s
+   * later (Spec: FRM-5). Missing when the strap had no fresh reading at
+   * either moment or the finish screen was left before the minute was up.
+   */
+  recovery: z.strictObject({ start: z.number(), after60: z.number() }).optional(),
 });
 
 export const SessionSchema = z.strictObject({

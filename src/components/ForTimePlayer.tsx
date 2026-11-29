@@ -30,7 +30,7 @@ import { IconCheck, IconClose } from "./icons";
 import { useWorkoutWakeLock } from "./battle-track";
 import { useWorkoutMusic } from "./workout-music";
 import { mainEnergy, openSections, templateById } from "../lib/workout-music";
-import { useHeartRate } from "./HeartRate";
+import { RecoveryLine, useHeartRate } from "./HeartRate";
 import { Slot, TopTitle } from "./TopBar";
 import type { GpsStatus } from "../lib/gps";
 import { formatPace, gpsAvailable, loadGpsEnabled, runStatus, startRun, stopRun } from "../lib/gps";
@@ -357,6 +357,7 @@ export default function ForTimePlayer({
               ? comparison(total, previousBest)
               : `${marks.length} of ${stages.length} stages done · partial runs never count as a best`}
           </div>
+          <RecoveryLine recovery={hr.recovery} />
           {marks.length > 0 && (
             <ol className="fortime-splits">
               {splits.map((s, i) => (

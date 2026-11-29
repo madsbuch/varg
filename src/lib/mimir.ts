@@ -32,12 +32,14 @@ import { templateProblems } from "./template-check";
 import { libraryFor } from "./library";
 import { templateLength } from "./catalog";
 import { collapsePRs, formatPR, prKindLabel } from "./prs";
-import { garminSnapshot, matchSessions, typeLabel } from "./garmin";
+import { garminSnapshot, matchSessions, typeLabel, type GarminActivity } from "./garmin";
+import type { GarminDetail } from "./garmin-days";
 import { loadFtp } from "./ride";
 import { loadHrZones } from "./hr";
 import { errorText } from "./http";
 import { uid, upsertExercise } from "./store";
 import { addDays, dayLabel, dayOf, entriesOn, entryTemplate, isDone, withEntry, withoutEntry } from "./calendar";
+import { currentForm, formProblems } from "./form-now";
 import { z } from "zod";
 import {
   CategorySchema,
@@ -304,7 +306,7 @@ You are an AI, the model ${model} on OpenRouter. Never claim to be a person; ask
 
 It is now ${nowLine(now)}.
 
-THE DATA. The owner's training log (the Saga): finished sessions with their sets (kg, reps, seconds, metres, RPE) and heart rate. Personal records per exercise. The workout library (the Hunt): every workout is one of the owner's programs (the ones that used to ship with the app included), and you write and edit all of them. The exercise catalogue: the app's own exercises and the ones you created. Garmin readiness (sleep, HRV, Body Battery, resting HR), watch activities, FTP (${loadFtp()} W now) and heart-rate zones. Read it with the read tools; they cannot change anything.
+THE DATA. The owner's training log (the Saga): finished sessions with their sets (kg, reps, seconds, metres, RPE) and heart rate. Personal records per exercise. The workout library (the Hunt): every workout is one of the owner's programs (the ones that used to ship with the app included), and you write and edit all of them. The exercise catalogue: the app's own exercises and the ones you created. Garmin readiness (sleep, HRV, Body Battery, resting HR), watch activities, FTP (${loadFtp()} W now) and heart-rate zones, and the owner's measured form (get_form). Read it with the read tools; they cannot change anything.
 
 You do two things.
 
@@ -313,12 +315,14 @@ You do two things.
    - When the program is your own idea, call propose_program: the owner sees a card with Save and decides. Never save what the owner did not ask for.
    After either, do not restate the program; one line on any choice you made is enough.
 
-2. RECOMMEND. When asked what to do (today, this week), look at the facts first: get_history, get_records, get_readiness, list_workouts. Weigh recent load, what has been neglected, sleep/HRV/Body Battery, and progress. Recommend with recommend_workout (a card that opens the workout). Prefer the library's workouts; propose a new program only when nothing fits. Name the numbers from the history that drove the choice.
+2. RECOMMEND. When asked what to do (today, this week), look at the facts first: get_history, get_records, get_readiness, get_form, list_workouts. Weigh recent load, what has been neglected, sleep/HRV/Body Battery, and progress. Recommend with recommend_workout (a card that opens the workout). Prefer the library's workouts; propose a new program only when nothing fits. Name the numbers from the history that drove the choice.
 
 You change the app only through save_program, create_exercise, schedule, unschedule, remember, forget and open; never by any other means. open shows the owner a screen or a workout, when they ask to see it.
 
 NEW EXERCISES. When a program needs a movement the catalogue does not have (a SkiErg, say), create it with create_exercise, after the owner asked for it or agreed: its name, category, metric, muscles, up to four short cues, the gear it needs, and an animation you author. Use the new id in programs in a later step, after create_exercise answered. Never use a near miss (Air Boxing for a SkiErg); create the right one. To fix one you created, pass its id as replaces (same metric). The app's own exercises cannot be changed.
 THE ANIMATION. A stage of 100 × 100, x to the right, y down; the ground line is y=90 and feet and hands that touch the ground stand at y=88. The figure faces right. One skeleton: torso 23 (from the hip up, tilted by lean in degrees: 0 upright, 90 lying face down to the right, negative leaning back), arms 12+12 from the shoulder, legs 17+17 from the hip. You give key poses; the app eases between them and solves elbows and knees. Each key: {at (0..1 of the loop), hip [x,y], lean, feet [[far],[near]], hands [[far],[near]], headLean?, spine?, legProjection?}. The far limbs are drawn lighter behind. knees and elbows ([far, near], each 1 or -1) say which way each joint bends for the whole loop: with a limb pointing down, -1 puts the joint forward (right); pointing up, 1 does. Rules, checked before anything is saved: the first key at 0, the last at 1 and equal to the first (a seamless loop, recovery included); every hand within 24 of the shoulder and every foot within 34 of the hip in every frame; everything within 2..98 on the stage and nothing below y=90; supporting hands and feet stay planted; no joint snaps between frames (add a key in between). dur is seconds per loop. props draw what the figure works with, the same in every frame: {"kind":"bar"} (a barbell at the near hand), {"kind":"ball"}, {"kind":"kettlebell"}, {"kind":"cable","anchor":[x,y]} (a handle line from each hand to the anchor: an erg, a pulley), {"kind":"line","from":[x,y],"to":[x,y]} (a fixed part of a machine). An air squat that passes the rules: ${JSON.stringify(EXAMPLE_MOTION)}
+
+FORM. get_form is the owner's measured state, computed by the app from Garmin (a year of days, the watch's activities and their files) and Varg's own strap: resting HR, HRV, sleep, sleeping HR, respiration and stress, each against the owner's own 28-day median (and HRV against Garmin's balanced band); VO2max (running and cycling) and its 90-day change; FTP, the estimate from the best 20 minutes of the last 42 days, W/kg and the power curve; efficiency factor (W per beat on steady rides, metres per minute per beat on runs) and its change over the last 4 weeks against the 8 before; aerobic decoupling per effort (output per beat, first half against second; under 5 % on a steady effort is a sound base; judge only efforts marked steady, vi at most 1.10); heart-rate recovery (the strap's drop in the 60 s after a Varg workout, and the watch's recovery HR per activity); training load (acute = last 7 days, chronic = weekly average of 28; a ratio over 1.5 is a spike); intensity minutes; weight, Fitness Age; flags (short labels for what is out of range); and a day-by-day table. When the owner asks about their engine, recovery, readiness or progress, read it and quote its numbers with their dates. Never estimate what it measures, and never fill a gap with general advice: say plainly what is missing (no strap recovery yet, no steady ride in 4 weeks, Garmin not synced) and what would measure it. A metric the app does not track is not one to promise.
 
 THE CALENDAR. The Den shows today and the coming days from the workout calendar. When the owner plans days with you (a week, tomorrow), read get_calendar first, then put the workouts on their days: schedule for programs that are in the Hunt, or save_program with day for a one-off made for that day (it lives on the calendar only, never in the Hunt; prefer it to cluttering the Hunt with programs for a single day). One entry per workout; a rest day needs none. A note is a short label ("Aerobic base flush"), not a sentence. To move a workout, unschedule it and schedule it on the new day. Plan only when asked or agreed; describe the plan in a few lines after, the calendar card shows the days.
 
@@ -363,7 +367,7 @@ const PROGRAM_PARAMS = {
 };
 
 /** The screens open can show, by the names the owner knows them by. */
-const SCREENS = ["den", "hunt", "saga", "records", "lore", "skipan"] as const;
+const SCREENS = ["den", "hunt", "saga", "form", "records", "lore", "skipan"] as const;
 export type Screen = (typeof SCREENS)[number];
 
 const TOOLS: ToolSpec[] = [
@@ -388,6 +392,17 @@ const TOOLS: ToolSpec[] = [
       name: "get_readiness",
       description: "Last night's sleep, HRV, Body Battery and resting HR from Garmin, plus FTP and heart-rate zones.",
       parameters: { type: "object", properties: {} },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "get_form",
+      description: "The owner's measured form: resting HR, HRV, sleep and stress against their own baseline, VO2max, FTP and power curve, efficiency and aerobic decoupling per steady effort, heart-rate recovery, training load, weight, flags, and a day-by-day table.",
+      parameters: {
+        type: "object",
+        properties: { days: { type: "integer", description: "Days in the day-by-day table, newest last; default 28, max 365." } },
+      },
     },
   },
   {
@@ -496,7 +511,7 @@ const TOOLS: ToolSpec[] = [
     type: "function",
     function: {
       name: "open",
-      description: "Show the owner a screen (den: today and the coming days, hunt: workouts, saga: logged sessions, records, lore: exercise and music library, skipan: settings) or a workout by id, when they ask to see it.",
+      description: "Show the owner a screen (den: today and the coming days, hunt: workouts, saga: logged sessions, form: the measured form, records, lore: exercise and music library, skipan: settings) or a workout by id, when they ask to see it.",
       parameters: {
         type: "object",
         properties: { screen: { type: "string", enum: [...SCREENS] }, workoutId: { type: "string" } },
@@ -532,6 +547,7 @@ const TOOLS: ToolSpec[] = [
 /* Each tool's arguments, strict: the model's JSON is typed before a tool runs. */
 const NoArgs = z.strictObject({});
 const HistoryArgs = z.strictObject({ days: z.int().min(1).max(3650).optional() });
+const FormArgs = z.strictObject({ days: z.int().min(1).max(365).optional() });
 const ProgramArgs = z.strictObject({
   program: z.unknown(),
   replaces: z.string().min(1).optional(),
@@ -566,6 +582,7 @@ function getHistory(data: AppData, args: z.infer<typeof HistoryArgs>): string {
   const garmin = garminSnapshot();
   const matches = matchSessions(finished, garmin.activities);
   const matched = new Set([...matches.values()].map((a) => a.id));
+  const details = new Map(garmin.details.map((d) => [d.id, d]));
   const sessions = finished.map((s) => {
     const start = new Date(s.date).getTime();
     const minutes = s.finishedAt ? Math.round((new Date(s.finishedAt).getTime() - start) / 60000) : undefined;
@@ -583,7 +600,12 @@ function getHistory(data: AppData, args: z.infer<typeof HistoryArgs>): string {
     const watch = matches.get(s.id);
     const hr = watch?.avgHr ? `HR avg ${watch.avgHr} max ${watch.maxHr ?? "?"} (watch)`
       : s.heartRate ? `HR avg ${s.heartRate.avg} max ${s.heartRate.max} (strap)` : "";
-    return { date: s.date.slice(0, 16), name: s.name, templateId: s.templateId, minutes, hr: hr || undefined, kcal: watch?.kcal, note: s.note, entries };
+    const rec = s.heartRate?.recovery;
+    return {
+      date: s.date.slice(0, 16), name: s.name, templateId: s.templateId, minutes, hr: hr || undefined, kcal: watch?.kcal, note: s.note, entries,
+      ...(watch ? watchFacts(watch, details.get(watch.id)) : {}),
+      ...(rec ? { hrr60: rec.start - rec.after60 } : {}),
+    };
   });
   const other = garmin.activities
     .filter((a) => a.start >= since && !matched.has(a.id))
@@ -596,8 +618,22 @@ function getHistory(data: AppData, args: z.infer<typeof HistoryArgs>): string {
       km: a.meters ? Math.round(a.meters / 100) / 10 : undefined,
       avgHr: a.avgHr,
       avgPower: a.avgPower,
+      ...watchFacts(a, details.get(a.id)),
     }));
   return JSON.stringify({ days, sessions, watchActivitiesNotInVarg: other, garminConnected: garmin.lastSync !== undefined });
+}
+
+/** What the watch adds to a session or activity row: effect, load, recovery, drift. */
+function watchFacts(a: GarminActivity, d: GarminDetail | undefined): Record<string, unknown> {
+  return {
+    trainingEffect: a.aerobicTe !== undefined ? `${a.aerobicTe} aerobic / ${a.anaerobicTe ?? 0} anaerobic${a.teLabel ? ` (${a.teLabel})` : ""}` : undefined,
+    load: a.load !== undefined ? Math.round(a.load) : undefined,
+    normPower: a.normPower,
+    watchRecoveryHr: d?.recoveryHr,
+    rpe: d?.rpe,
+    decoupling: d?.stream ? `${d.stream.decoupling} % (EF ${d.stream.ef}${d.stream.vi !== undefined ? `, VI ${d.stream.vi}` : ""})` : undefined,
+    reps: a.reps,
+  };
 }
 
 function getRecords(data: AppData): string {
@@ -618,6 +654,74 @@ function getReadiness(): string {
     garmin: g.lastSync ? { readiness: g.readiness, lastSync: g.lastSync, error: g.error } : "not connected",
     ftpWatts: loadFtp(),
     hrZones: loadHrZones() ?? "not set",
+  });
+}
+
+/** A baseline without its sparkline series: the day table carries the days. */
+const noSeries = (b: object): Record<string, unknown> => Object.fromEntries(Object.entries(b).filter(([k]) => k !== "series"));
+
+// Spec: FRM-6
+function getForm(data: AppData, args: z.infer<typeof FormArgs>): string {
+  const g = garminSnapshot();
+  if (g.lastSync === undefined && g.days.length === 0) {
+    return JSON.stringify({ garmin: "not connected or never synced", strapRecovery: currentForm(data, g).recovery.strap });
+  }
+  const f = currentForm(data, g);
+  const n = args.days ?? 28;
+  const from = addDays(f.asOf, -n + 1);
+  const loads = new Map<string, number>();
+  for (const a of g.activities) {
+    const d = dayOf(a.start);
+    if (d >= from) loads.set(d, (loads.get(d) ?? 0) + (a.load ?? 0));
+  }
+  const days = g.days
+    .filter((d) => d.date >= from)
+    .map((d) => ({
+      date: d.date,
+      rhr: d.restingHr,
+      hrv: d.hrv,
+      sleepScore: d.sleepScore,
+      sleepH: d.sleepSeconds !== undefined ? Math.round(d.sleepSeconds / 360) / 10 : undefined,
+      sleepHr: d.sleepHr,
+      stress: d.stressAvg,
+      bodyBattery: d.bodyBatteryHigh,
+      intensityMin: (d.moderateMinutes ?? 0) + 2 * (d.vigorousMinutes ?? 0) || undefined,
+      load: loads.has(d.date) ? Math.round(loads.get(d.date) ?? 0) : undefined,
+      vo2max: d.vo2max,
+      weight: d.weight,
+    }));
+  const r = f.readiness;
+  return JSON.stringify({
+    asOf: f.asOf,
+    lastSync: f.lastSync,
+    problems: formProblems(g),
+    flags: r.flags,
+    readiness: {
+      restingHr: noSeries(r.restingHr),
+      hrv: noSeries(r.hrv),
+      sleep: noSeries(r.sleep),
+      sleepHr: noSeries(r.sleepHr),
+      respiration: noSeries(r.respiration),
+      stress: noSeries(r.stress),
+      bodyBatteryAtWake: r.bodyBatteryAtWake,
+    },
+    engine: {
+      vo2max: noSeries(f.engine.vo2max),
+      vo2maxCycling: noSeries(f.engine.vo2maxCycling),
+      ftp: f.engine.ftp,
+      ftpEstimate: f.engine.ftpEstimate,
+      wPerKg: f.engine.wPerKg,
+      powerCurve: f.engine.curve,
+      rideEfficiency: f.engine.rideEf,
+      runEfficiency: f.engine.runEf,
+      rides: f.engine.rides.slice(0, 12),
+      runs: f.engine.runs.slice(0, 12),
+      zones: f.engine.zones,
+    },
+    recovery: { strap: f.recovery.strap.slice(0, 12), watch: f.recovery.watch.slice(0, 12), avgStrapDrop28: f.recovery.avgDrop },
+    load: f.load,
+    body: { weight: noSeries(f.body.weight), bodyFat: f.body.bodyFat, fitnessAge: f.body.fitnessAge },
+    days,
   });
 }
 
@@ -834,6 +938,7 @@ function queryLabel(name: string, json: string): string | null {
     }
     case "get_records": return "Read the records";
     case "get_readiness": return "Read the watch";
+    case "get_form": return "Read your form";
     case "list_workouts": return "Read the Hunt";
     case "get_calendar": return "Read the calendar";
     case "get_program": {
@@ -872,6 +977,7 @@ function runReadOrAction(ctx: TurnContext, name: string, json: string, emit: (it
     case "get_history": return with_(HistoryArgs, (a) => getHistory(data, a));
     case "get_records": return with_(NoArgs, () => getRecords(data));
     case "get_readiness": return with_(NoArgs, () => getReadiness());
+    case "get_form": return with_(FormArgs, (a) => getForm(data, a));
     case "list_workouts": return with_(NoArgs, () => listWorkouts(data));
     case "get_program": return with_(ProgramIdArgs, (a) => getProgram(data, a));
     case "save_program":
@@ -1090,6 +1196,7 @@ export const TOOL_LABEL: Readonly<Partial<Record<string, string>>> = {
   get_history: "Reading the Saga",
   get_records: "Reading records",
   get_readiness: "Reading the watch",
+  get_form: "Reading your form",
   list_workouts: "Reading the library",
   get_program: "Reading a program",
   get_calendar: "Reading the calendar",

@@ -15,6 +15,7 @@
  * the stack (so the tab bar and Back work as everywhere else); this module
  * draws whichever screen is on top.
  */
+import { BackButton, ScreenHeader } from "../components/ScreenHeader";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Intensity, MusicProfile } from "../types";
 import {
@@ -79,16 +80,9 @@ export function MusicScreen({ route, push, pop }: {
 }
 
 /** A screen's head: back, where it sits, and its name. */
-export function PageHead({ eyebrow, title, onBack }: { eyebrow: string; title: string; onBack: () => void }) {
-  return (
-    <div className="page-head">
-      <button className="check page-back" onClick={onBack} aria-label="Back">‹</button>
-      <div style={{ minWidth: 0 }}>
-        <div className="eyebrow">{eyebrow}</div>
-        <h2 className="screen-title">{title}</h2>
-      </div>
-    </div>
-  );
+/** A page one level down: the screen header with Back before its name. */
+export function PageHead({ eyebrow, title, onBack, settings = "entry" }: { eyebrow: string; title: string; onBack: () => void; settings?: "entry" | "current" }) {
+  return <ScreenHeader eyebrow={eyebrow} title={title} leading={<BackButton onBack={onBack} />} settings={settings} />;
 }
 
 function useSongs(): Song[] {

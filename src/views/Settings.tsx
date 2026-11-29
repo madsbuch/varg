@@ -9,7 +9,7 @@ import {
   type EnsureStatus,
 } from "../lib/music";
 import { DefaultMusicSetting, PageHead } from "./Music";
-import { SettingsGear } from "../components/ScreenHeader";
+import { ScreenHeader } from "../components/ScreenHeader";
 import { kieCredits } from "../lib/kie";
 import { SECTIONS, WIDE_SETTINGS, type SectionId } from "../lib/settings-sections";
 import { useBackHandler } from "../lib/back";
@@ -39,7 +39,9 @@ import {
 } from "../lib/voice-clips";
 import { ConfirmSheet, Field, Segmented } from "../components/ui";
 import { loadTheme, saveTheme, type ThemeChoice } from "../lib/theme";
-import { loadGarminKey, saveGarminKey, setFollowFtp, syncGarmin, useGarmin } from "../lib/garmin";
+import { loadGarminKey, saveGarminKey, setFollowFtp, setFollowZones, syncGarmin, useGarmin } from "../lib/garmin";
+import { defaultZones } from "../lib/garmin-days";
+import { formProblems } from "../lib/form-now";
 import { formatDate, formatRelative, parseWhole } from "../lib/units";
 import { IconCheck, IconTrash } from "../components/icons";
 import { checkKey, listModels, loadMimirSettings, saveMimirSettings, searchModels } from "../lib/openrouter";
@@ -91,13 +93,7 @@ export default function Settings({ section, open }: { section: SectionId | null;
   if (wide) {
     return (
       <div className="screen settings-screen settings-wide">
-        <header className="screen-header">
-          <div className="screen-header-text">
-            <div className="eyebrow">Skipan · Old Norse for order</div>
-            <h2 className="screen-title">Settings</h2>
-          </div>
-          <SettingsGear current />
-        </header>
+        <ScreenHeader eyebrow="Skipan · Old Norse for order" title="Settings" settings="current" />
         <div className="settings-split">
           {list}
           <section aria-label={current?.name}>
@@ -111,20 +107,14 @@ export default function Settings({ section, open }: { section: SectionId | null;
   if (shown === null || current === undefined) {
     return (
       <div className="screen settings-screen">
-        <header className="screen-header">
-          <div className="screen-header-text">
-            <div className="eyebrow">Skipan · Old Norse for order</div>
-            <h2 className="screen-title">Settings</h2>
-          </div>
-          <SettingsGear current />
-        </header>
+        <ScreenHeader eyebrow="Skipan · Old Norse for order" title="Settings" settings="current" />
         {list}
       </div>
     );
   }
   return (
     <div className="screen settings-screen">
-      <PageHead eyebrow="Skipan" title={current.name} onBack={() => { open(null); }} />
+      <PageHead eyebrow="Skipan" title={current.name} onBack={() => { open(null); }} settings="current" />
       {page}
     </div>
   );
@@ -413,9 +403,10 @@ function GarminSetting() {
       <div className="card">
         <div className="muted" style={{ fontSize: 13, marginBottom: 10 }}>
           Create a personal API key in Garmin Connect (Settings, Personal API
-          Key) and paste it here. Varg reads your FTP, watch activities, heart
-          rate and last night's sleep, HRV and Body Battery. It never writes to
-          Garmin. Keys expire after the period you chose there.
+          Key) and paste it here. Varg reads your FTP, zones, watch activities
+          and their files, and a year of sleep, HRV, resting HR, stress, Body
+          Battery, VO2max and weight, for the Saga's Form and Mímir. It never
+          writes to Garmin. Keys expire after the period you chose there.
         </div>
         <Field label="Personal API key">
           <input
@@ -447,16 +438,19 @@ function GarminSetting() {
               </div>
             ) : garmin.lastSync ? (
               <div className="muted">
-                Synced {formatRelative(garmin.lastSync)} · {garmin.activities.length} watch activities
+                Synced {formatRelative(garmin.lastSync)} · {garmin.activities.length} watch activities · {garmin.days.length} days · {garmin.details.filter((d) => d.problem === undefined).length} read in detail
               </div>
             ) : (
-              <div className="muted">{garmin.syncing ? "First sync, fetching a year of activities…" : "Not synced yet."}</div>
+              <div className="muted">{garmin.syncing ? "First sync, fetching a year…" : "Not synced yet."}</div>
             )}
             {garmin.problems && garmin.problems.length > 0 && (
               <div style={{ color: "var(--danger)", marginTop: 4, wordBreak: "break-word" }}>
                 {garmin.problems.length} {garmin.problems.length === 1 ? "activity" : "activities"} unreadable · {garmin.problems.slice(0, 2).join(" · ")}
               </div>
             )}
+            {formProblems(garmin).filter((p) => p !== garmin.error).map((p) => (
+              <div key={p} style={{ color: "var(--danger)", marginTop: 4, wordBreak: "break-word" }}>{p}</div>
+            ))}
             {garmin.readiness && garmin.readiness.errors.length > 0 && (
               <div style={{ color: "var(--danger)", marginTop: 4 }}>
                 {garmin.readiness.errors.join(" · ")}
@@ -802,6 +796,36 @@ function HeartRateSetting() {
  */
 // Spec: dial.CHG-4
 function HrZonesCard() {
+  const garmin = useGarmin();
+  const fromGarmin = garmin.followZones && garmin.zones ? defaultZones(garmin.zones) : undefined;
+  if (fromGarmin && loadGarminKey() !== "") {
+    return (
+      <div className="card" style={{ marginTop: 10 }}>
+        <strong>Heart-rate zones</strong>
+        <div className="muted" style={{ fontSize: 13, margin: "4px 0 10px" }}>From Garmin{fromGarmin.ltHr !== undefined ? ` · LTHR ${fromGarmin.ltHr}` : ""}</div>
+        <div className="hr-zones-grid">
+          {HR_ZONE_NAMES.map((name, i) => (
+            <label key={name}>
+              <span>Z{i + 1} {name}</span>
+              <input disabled value={fromGarmin.floors[i]} />
+            </label>
+          ))}
+          <label>
+            <span>Max HR</span>
+            <input disabled value={fromGarmin.max} />
+          </label>
+        </div>
+        <button className="btn sm ghost" style={{ width: "auto", marginTop: 8 }} onClick={() => { setFollowZones(false); }}>
+          Type my own
+        </button>
+      </div>
+    );
+  }
+  return <OwnHrZones canFollow={garmin.zones !== undefined && loadGarminKey() !== ""} />;
+}
+
+/** Zones typed by hand: no Garmin, or the owner chose their own. */
+function OwnHrZones({ canFollow }: { canFollow: boolean }) {
   const saved = loadHrZones();
   const [text, setText] = useState<string[]>(() =>
     saved ? [...saved.floors, saved.max].map((n) => n.toString()) : ["", "", "", "", "", ""],
@@ -850,6 +874,11 @@ function HrZonesCard() {
       <button className="btn sm ghost" style={{ width: "auto", marginTop: 8 }} disabled={!(bpm(text[5]) >= 100 && bpm(text[5]) <= 230)} onClick={fromMax}>
         Fill from max HR
       </button>
+      {canFollow && (
+        <button className="btn sm ghost" style={{ width: "auto", marginTop: 8, marginLeft: 8 }} onClick={() => { setFollowZones(true); }}>
+          Follow Garmin
+        </button>
+      )}
     </div>
   );
 }

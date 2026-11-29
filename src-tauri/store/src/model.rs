@@ -162,6 +162,16 @@ pub struct HeartRate {
     pub max: f64,
     pub every: f64,
     pub trace: Vec<f64>,
+    /// The strap's bpm when the workout ended and 60 s later (Spec: FRM-5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recovery: Option<Recovery>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Recovery {
+    pub start: f64,
+    pub after60: f64,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]

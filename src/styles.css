@@ -1988,20 +1988,7 @@ textarea {
 }
 
 /* Music screens (Skipan → Music): a page with its own Back, not a sheet. */
-.page-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-.page-head .screen-title { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.page-back {
-  flex: 0 0 40px;
-  width: 40px;
-  height: 40px;
-  font-size: 26px;
-  line-height: 1;
-}
+
 
 /* Small tablets keep the bottom navigation, but use the available width.
    These are viewport breakpoints, so split-screen windows adapt too. */
@@ -2224,33 +2211,60 @@ textarea {
   }
 }
 
-/* --- A tab's header: its name, and the settings gear on the right
-   (components/ScreenHeader.tsx; Spec: SKP-1) --- */
+/* --- Every screen's header, one design (components/ScreenHeader.tsx;
+   Spec: SKP-1): back button, eyebrow and one-line title, the screen's
+   buttons, the gear; the rune band runs under the whole row. --- */
 .screen-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 14px;
+  column-gap: 8px;
+  margin-bottom: 16px;
+}
+.screen-header::after {
+  content: "";
+  order: 99;
+  flex: 0 0 100%;
+  height: 8px;
+  margin-top: 10px;
+  background: var(--line);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='8'%3E%3Cpath d='M1 4 5 .8 9 4 5 7.2Z M9 4H21' fill='none' stroke='%23000' stroke-width='1.2'/%3E%3C/svg%3E") left center / 20px 8px repeat-x;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='8'%3E%3Cpath d='M1 4 5 .8 9 4 5 7.2Z M9 4H21' fill='none' stroke='%23000' stroke-width='1.2'/%3E%3C/svg%3E") left center / 20px 8px repeat-x;
 }
 .screen-header-text {
   flex: 1;
   min-width: 0;
 }
-.screen-header-text .screen-title {
-  margin: 0;
+.screen-header-text .eyebrow {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.gear-entry {
+.screen-header-text .screen-title {
+  margin: 2px 0 0;
+  font-size: 22px;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.screen-header-text .screen-title::after { content: none; }
+.head-btn {
+  position: relative;
   flex: 0 0 auto;
   display: grid;
   place-items: center;
   width: 40px;
   height: 40px;
+  padding: 0;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--panel);
   color: var(--text);
 }
-.gear-entry svg { width: 20px; height: 20px; }
+.head-btn svg { width: 20px; height: 20px; }
+.head-btn:disabled { opacity: 0.4; }
+.head-back { font-size: 26px; line-height: 1; margin-top: -3px; }
 .gear-entry.on {
   background: var(--accent);
   border-color: var(--accent);
@@ -2258,14 +2272,6 @@ textarea {
 }
 
 /* --- The Den: the workout calendar (views/Home.tsx) --- */
-.den-brand {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.den-brand .mark { width: 40px; height: 40px; flex: 0 0 auto; color: var(--accent); }
 .den-stats {
   display: flex;
   flex-wrap: wrap;
@@ -2285,7 +2291,6 @@ textarea {
   gap: 8px;
   padding: 12px;
   border: 1px solid var(--line);
-  border-top: 2px solid var(--gold-line);
   border-radius: var(--radius);
   background: var(--panel);
 }
@@ -2413,77 +2418,13 @@ textarea {
   min-height: 0;
   padding-bottom: 0;
 }
-.mimir-head,
+.mimir-screen > .screen-header,
 .mimir-setup,
 .mimir-composer {
   flex: 0 0 auto;
 }
-.mimir-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--line);
-}
-.mimir-head-text {
-  flex: 1;
-  min-width: 0;
-}
-.mimir-head-text .eyebrow {
-  margin: 0;
-  font-size: 11px;
-}
-.mimir-title {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1.25;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.mimir-mark {
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: var(--accent);
-  color: var(--on-accent);
-}
-.mimir-mark svg { width: 22px; height: 22px; }
-.mimir-icon {
-  position: relative;
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--panel);
-  color: var(--text);
-}
-.mimir-icon svg { width: 20px; height: 20px; }
-.mimir-icon:disabled { opacity: 0.4; }
 .mimir-icon.sm { width: 34px; height: 34px; border-radius: 10px; }
 .mimir-icon.sm svg { width: 17px; height: 17px; }
-.mimir-back { font-size: 26px; line-height: 1; margin-top: -3px; }
-.mimir-count {
-  position: absolute;
-  top: -5px;
-  right: -5px;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: 9px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 18px;
-}
 .mimir-setup {
   display: flex;
   justify-content: space-between;
@@ -2596,8 +2537,7 @@ html[data-keyboard="open"] .mimir-starters { margin-top: 0; }
 }
 /* Mímir's answer: a box on the left, the owner's bubble's counterpart. */
 .mimir-msg.md-msg {
-  align-self: flex-start;
-  max-width: 92%;
+  align-self: stretch;
   padding: 11px 14px;
   border: 1px solid var(--line);
   border-radius: 16px 16px 16px 4px;
@@ -2813,3 +2753,69 @@ html[data-keyboard="open"] .mimir-starters { margin-top: 0; }
 .md th, .md td { border: 1px solid var(--line); padding: 3px 6px; text-align: left; }
 
 .danger-link { color: var(--danger); }
+
+/* Heart-rate recovery on the finish screen (FRM-5): the minute after the end. */
+.recovery-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.recovery-line .recovery-label {
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.recovery-line .recovery-sub { color: var(--muted); font-size: 14px; }
+.recovery-line.done strong { font-size: 22px; color: var(--gold); }
+.recovery-line.problem { color: var(--danger); font-size: 13px; }
+.recovery-card { display: flex; justify-content: space-between; align-items: baseline; }
+
+/* The Saga's Form (FRM-7): measured numbers, tile by tile. */
+.form { display: grid; gap: 4px; padding-bottom: 24px; }
+.form-problem { color: var(--danger); font-size: 13px; }
+.form-flags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.form-flag {
+  font-size: 12px; font-weight: 700; letter-spacing: 0.04em;
+  padding: 3px 9px; border-radius: 999px;
+  color: var(--gold); border: 1px solid var(--gold);
+}
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 640px) { .form-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.form-tile {
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+  padding: 10px 12px 8px; min-width: 0; display: flex; flex-direction: column; gap: 2px;
+}
+.form-tile.warn { border-color: var(--gold); }
+.form-tile-label { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.form-tile-value { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.form-tile.warn .form-tile-value { color: var(--gold); }
+.form-tile-unit { font-size: 12px; font-weight: 500; color: var(--muted); margin-left: 4px; }
+.form-tile-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.form-spark { width: 100%; height: 28px; margin-top: 4px; }
+.form-spark path { fill: none; stroke: var(--accent, var(--gold)); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.form-spark-base { stroke: var(--line); stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.form-curve {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; text-align: center;
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 6px;
+}
+.form-curve-d { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.form-curve-w { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.form-curve-y { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.form-efforts { padding: 4px 12px; }
+.form-effort { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.form-effort:last-child { border-bottom: 0; }
+.form-effort-main { min-width: 0; }
+.form-effort-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.form-effort-sub { font-size: 12px; color: var(--muted); }
+.form-effort-nums { display: flex; flex-direction: column; align-items: flex-end; font-variant-numeric: tabular-nums; font-weight: 700; flex-shrink: 0; }
+.form-effort-ef { font-size: 12px; font-weight: 500; color: var(--muted); }
+.form-drift { color: var(--gold); }
+.form-none { font-size: 13px; }
+.form-bars { display: flex; align-items: flex-end; gap: 3px; height: 40px; margin-top: 8px; }
+.form-bar { flex: 1; height: 100%; display: flex; align-items: flex-end; }
+.form-bar span { display: block; width: 100%; min-height: 1px; background: var(--gold); border-radius: 2px 2px 0 0; opacity: 0.8; }
+.form-focus { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; text-transform: capitalize; }

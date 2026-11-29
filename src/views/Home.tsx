@@ -3,9 +3,9 @@ import type { Tab } from "../App";
 import type { SagaView } from "./History";
 import type { CalendarEntry, Template } from "../types";
 import { useApp } from "../lib/app-context";
-import { IconCheck, IconFlame, IconPlus, Mark } from "../components/icons";
+import { IconCheck, IconFlame, IconPlus } from "../components/icons";
 import { ConfirmSheet, Sheet } from "../components/ui";
-import { SettingsGear } from "../components/ScreenHeader";
+import { ScreenHeader } from "../components/ScreenHeader";
 import { ReadinessCard } from "../components/Watch";
 import { loadGarminKey, useGarmin } from "../lib/garmin";
 import {
@@ -82,16 +82,7 @@ export default function Home({ goto, openWorkout }: { goto: (t: Tab, view?: Saga
 
   return (
     <div className="screen den">
-      <header className="screen-header">
-        <div className="den-brand">
-          <Mark className="mark" />
-          <div className="screen-header-text">
-            <div className="eyebrow">Den · {dayLabel(today)}</div>
-            <h2 className="screen-title">Today</h2>
-          </div>
-        </div>
-        <SettingsGear />
-      </header>
+      <ScreenHeader eyebrow={`Den · ${dayLabel(today)}`} title="Today" />
 
       <div className="den-stats">
         <span><strong>{thisWeek}</strong> this week</span>

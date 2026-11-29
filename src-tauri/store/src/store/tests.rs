@@ -1,5 +1,5 @@
 use super::*;
-use crate::model::{Category, ChatItem, ChatMessage, GearId, Intensity, Level, Metric, MusicProfile, PerSide, Plan, PrKind, SetId, Side, Template};
+use crate::model::{Category, Recovery, ChatItem, ChatMessage, GearId, Intensity, Level, Metric, MusicProfile, PerSide, Plan, PrKind, SetId, Side, Template};
 use std::path::PathBuf;
 
 fn temp_db(name: &str) -> PathBuf {
@@ -46,7 +46,7 @@ fn session() -> Session {
         finished_at: Some("2026-11-17T08:18:00.000Z".into()),
         template_id: Some("tpl-varg-18".into()),
         note: None,
-        heart_rate: Some(HeartRate { avg: 142.0, max: 171.0, every: 5.0, trace: vec![120.0, 150.0] }),
+        heart_rate: Some(HeartRate { avg: 142.0, max: 171.0, every: 5.0, trace: vec![120.0, 150.0], recovery: Some(Recovery { start: 168.0, after60: 131.0 }) }),
         entries: vec![SessionEntry {
             id: "e1".into(),
             exercise_id: "ex-push-up".into(),

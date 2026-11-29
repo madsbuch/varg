@@ -17,7 +17,7 @@
  */
 import { invoke } from "@tauri-apps/api/core";
 import { isTauri } from "../db/persistence";
-import type { HeartRate, Session } from "../types";
+import type { AppData, HeartRate, Session } from "../types";
 import { kvRead, kvRemove, kvSet } from "./kv";
 import { z } from "zod";
 
@@ -211,6 +211,23 @@ export function hrZoneOf(bpm: number, z: HrZones): number {
   let zone = 0;
   z.floors.forEach((f, i) => { if (bpm >= f) zone = i + 1; });
   return zone;
+}
+
+/** Seconds of heart-rate recovery measured after a workout. Spec: FRM-5 */
+export const RECOVERY_S = 60;
+
+/**
+ * The session with its heart-rate recovery: bpm at the end and 60 s
+ * later. A session the strap recorded nothing for has no heart rate to
+ * add it to, and one that is gone (discarded) is left gone.
+ */
+// Spec: FRM-5
+export function withRecovery(data: AppData, sessionId: string, recovery: { start: number; after60: number }): AppData {
+  if (!data.sessions.some((s) => s.id === sessionId && s.heartRate)) return data;
+  return {
+    ...data,
+    sessions: data.sessions.map((s) => (s.id === sessionId && s.heartRate ? { ...s, heartRate: { ...s.heartRate, recovery } } : s)),
+  };
 }
 
 /** The session with its heart rate over its own start → finish window. */

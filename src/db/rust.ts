@@ -32,7 +32,15 @@ export function sessionWire(s: Session) {
     finishedAt: s.finishedAt,
     templateId: s.templateId,
     note: s.note,
-    heartRate: s.heartRate ? { avg: s.heartRate.avg, max: s.heartRate.max, every: s.heartRate.every, trace: s.heartRate.trace } : undefined,
+    heartRate: s.heartRate
+      ? {
+        avg: s.heartRate.avg,
+        max: s.heartRate.max,
+        every: s.heartRate.every,
+        trace: s.heartRate.trace,
+        recovery: s.heartRate.recovery ? { start: s.heartRate.recovery.start, after60: s.heartRate.recovery.after60 } : undefined,
+      }
+      : undefined,
     entries: s.entries.map((e) => ({
       id: e.id,
       exerciseId: e.exerciseId,
