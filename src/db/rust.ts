@@ -8,7 +8,7 @@
  * problem the app shows in red, never as a quietly missing row.
  */
 import { invoke } from "@tauri-apps/api/core";
-import type { Chat, ChatEntry, ChatItem, ChatMessage, Exercise, PersonalRecord, SavedProgram, Session } from "../types";
+import type { Chat, ChatEntry, ChatItem, Memory, ChatMessage, Exercise, PersonalRecord, SavedProgram, Session } from "../types";
 import { readSnapshot } from "./read";
 import { freshData, mergeBuiltIns, STORAGE_KEY } from "../lib/store";
 import { kvGet } from "../lib/kv";
@@ -62,6 +62,10 @@ export function programWire(p: SavedProgram) {
 
 export function chatWire<T>(row: ChatEntry<T>) {
   return { id: row.id, chatId: row.chatId, seq: row.seq, body: row.body };
+}
+
+export function memoryWire(m: Memory) {
+  return { id: m.id, text: m.text, createdAt: m.createdAt };
 }
 
 export function chatRowWire(c: Chat) {
@@ -124,6 +128,14 @@ export class RustPersistence implements Persistence {
 
   async deleteProgram(id: string): Promise<void> {
     await invoke("store_delete_program", { id });
+  }
+
+  async saveMemory(memory: Memory): Promise<void> {
+    await invoke("store_save_memory", { memory: memoryWire(memory) });
+  }
+
+  async deleteMemory(id: string): Promise<void> {
+    await invoke("store_delete_memory", { id });
   }
 
   async saveChat(chat: Chat): Promise<void> {

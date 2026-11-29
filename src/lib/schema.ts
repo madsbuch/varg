@@ -339,6 +339,8 @@ export const ChatItemSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("pick"), templateId: id, why: text }),
   /** An exercise Mímir created or changed (Spec: MIM-7). */
   z.strictObject({ kind: z.literal("exercise"), exerciseId: id }),
+  /** A memory Mímir saved or forgot (Spec: MIM-11). */
+  z.strictObject({ kind: z.literal("memory"), memoryId: id, text, forgot: z.boolean() }),
   /** Something Mímir read, as a label (Spec: counsel.CHT-4). */
   z.strictObject({ kind: z.literal("query"), tool: id, label: text }),
   z.strictObject({
@@ -359,6 +361,9 @@ export function chatEntrySchema<T extends z.ZodType>(body: T) {
  * Mímir names it; `answering` is set while an answer is being written, so one
  * still set at launch was cut off.
  */
+/** A note about the owner that every chat shares (Spec: MIM-9). */
+export const MemorySchema = z.strictObject({ id, text: label, createdAt: id });
+
 export const ChatSchema = z.strictObject({ id, title: text, createdAt: id, answering: z.boolean() });
 export const ChatItemEntrySchema = chatEntrySchema(ChatItemSchema);
 export const ChatMessageEntrySchema = chatEntrySchema(ChatMessageSchema);
@@ -375,6 +380,7 @@ export const SnapshotSchema = z.strictObject({
   prs: z.array(z.unknown()),
   programs: z.array(z.unknown()),
   mimirChats: z.array(z.unknown()),
+  mimirMemories: z.array(z.unknown()),
   mimirItems: z.array(z.unknown()),
   mimirMessages: z.array(z.unknown()),
   problems: z.array(text),

@@ -33,7 +33,7 @@ function emptyData(): AppData {
     sessions: [],
     prs: [],
     programs: firstPrograms().map((template) => ({ id: template.id, template, savedAt: FIRST_PROGRAMS_AT })),
-    mimir: { chats: [], items: [], messages: [] },
+    mimir: { chats: [], memories: [], items: [], messages: [] },
   };
 }
 

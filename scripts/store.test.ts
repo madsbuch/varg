@@ -35,9 +35,9 @@ import {
   SideSchema,
   TemplateSchema,
 } from "../src/lib/schema";
-import { chatRowWire, chatWire, exerciseWire, programWire, prWire, sessionWire } from "../src/db/rust";
+import { chatRowWire, chatWire, memoryWire, exerciseWire, programWire, prWire, sessionWire } from "../src/db/rust";
 import { readDataBlob, readSnapshot } from "../src/db/read";
-import type { Chat, ChatItem, ChatMessage, Exercise, Session } from "../src/types";
+import type { Chat, ChatItem, ChatMessage, Exercise, Memory, Session } from "../src/types";
 import { must } from "./must";
 
 /** A value as it comes back from JSON: undefined fields gone. */
@@ -93,6 +93,7 @@ const items: ChatItem[] = [
   { kind: "pick", templateId: "tpl-varg-18", why: "Fresh legs." },
   { kind: "query", tool: "get_history", label: "Read the Saga · 42 days" },
   { kind: "exercise", exerciseId: "ex-mimir-skierg" },
+  { kind: "memory", memoryId: "memory-1", text: "Left knee: no jumps", forgot: false },
   { kind: "program", template: { ...emomTpl, id: "mimir-x" }, saved: true },
   { kind: "program", template: { ...emomTpl, id: "mimir-y" }, replaces: "mimir-x" },
 ];
@@ -127,6 +128,7 @@ const mimirExercise: Exercise = {
     },
   },
 };
+const memories: Memory[] = [{ id: "memory-1", text: "Left knee: no jumps", createdAt: "2026-11-29T08:00:00.000Z" }];
 const chats: Chat[] = [
   { id: "chat-a", title: "", createdAt: "2026-11-27T08:00:00.000Z", answering: false },
   { id: "chat-b", title: "Leg day", createdAt: "2026-11-28T08:00:00.000Z", answering: true },
@@ -140,6 +142,7 @@ const wire = json({
   prs: [prWire({ id: "p", exerciseId: "ex-push-up", kind: "1rm", value: 100.5, reps: 5, date: "2026-11-01", manual: true })],
   programs: firstPrograms().map((t) => programWire({ id: t.id, template: t, savedAt: "2026-11-17" })),
   mimirChats: chats.map(chatRowWire),
+  mimirMemories: memories.map(memoryWire),
   mimirItems: items.map((body, i) => chatWire({ id: `i${i}`, chatId: i < 3 ? "chat-a" : "chat-b", seq: i + 1, body })),
   mimirMessages: messages.map((body, i) => chatWire({ id: `m${i}`, chatId: "chat-a", seq: i + 1, body })),
   problems: [],
@@ -175,6 +178,7 @@ describe("the bridge", () => {
     for (const it of items) expect(parseAs(ChatItemSchema, json(it)).ok).toBe(true);
     for (const m of messages) expect(parseAs(ChatMessageSchema, json(m)).ok).toBe(true);
     expect(data.mimir.chats).toEqual(chats);
+    expect(data.mimir.memories).toEqual(memories);
     expect(data.mimir.items.map((r) => r.chatId)).toEqual(items.map((_, i) => (i < 3 ? "chat-a" : "chat-b")));
   });
 

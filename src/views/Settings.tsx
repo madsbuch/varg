@@ -36,15 +36,18 @@ import {
   previewUrl,
   saveVoiceSettings,
 } from "../lib/voice-clips";
-import { Field, Segmented } from "../components/ui";
+import { ConfirmSheet, Field, Segmented } from "../components/ui";
 import { loadTheme, saveTheme, type ThemeChoice } from "../lib/theme";
 import { loadGarminKey, saveGarminKey, setFollowFtp, syncGarmin, useGarmin } from "../lib/garmin";
 import { formatDate, formatRelative, parseWhole } from "../lib/units";
-import { IconCheck } from "../components/icons";
+import { IconCheck, IconTrash } from "../components/icons";
 import { checkKey, listModels, loadMimirSettings, saveMimirSettings, searchModels } from "../lib/openrouter";
 import type { ModelInfo } from "../lib/openrouter";
 import { errorText } from "../lib/http";
 import { openSettings } from "../lib/nav";
+import { useApp } from "../lib/app-context";
+import { MAX_MEMORIES, withoutMemory } from "../lib/mimir";
+import type { Memory } from "../types";
 
 /**
  * Skipan: Varg's settings, the shared part Dial (.spec/dial) with Varg's
@@ -122,7 +125,7 @@ function SectionPage({ id }: { id: SectionId }) {
     case "general": return <ThemeSetting />;
     case "music": return <><DefaultMusicSetting /><KieSetting /></>;
     case "voice": return <VoiceSetting />;
-    case "mimir": return <MimirSetting />;
+    case "mimir": return <><MimirSetting /><MemoriesSetting /></>;
     case "garmin": return <GarminSetting />;
     case "heart-rate": return <HeartRateSetting />;
     case "cycling": return <CyclingSetting />;
@@ -231,6 +234,46 @@ function KieSetting() {
  * tools is marked, since Mímir works through tools.
  */
 type KeyCheck = { state: "checking" } | { state: "ok"; label: string | undefined } | { state: "bad"; why: string };
+
+/**
+ * What Mímir remembers about the owner, shared by every chat. Each can be
+ * deleted here, last in the section and only once confirmed: deleting is the
+ * one thing in it that loses something.
+ */
+// Spec: MIM-12, dial.CHG-5
+function MemoriesSetting() {
+  const { data, update } = useApp();
+  const [deleting, setDeleting] = useState<Memory | null>(null);
+  const memories = data.mimir.memories;
+  return (
+    <>
+      <div className="section-label">Memories · {memories.length}/{MAX_MEMORIES}</div>
+      <div className="card">
+        {memories.length === 0 && <div className="muted" style={{ fontSize: 13 }}>None yet · ask Mímir to remember something</div>}
+        {memories.map((m) => (
+          <div key={m.id} className="row" style={{ alignItems: "center", gap: 8, padding: "6px 0" }}>
+            <div style={{ flex: 1, minWidth: 0, fontSize: 14, wordBreak: "break-word" }}>
+              {m.text}
+              <div className="faint" style={{ fontSize: 11 }}>{m.createdAt.slice(0, 10)}</div>
+            </div>
+            <button className="btn ghost sm" style={{ width: "auto" }} aria-label={`Delete memory: ${m.text}`} onClick={() => { setDeleting(m); }}>
+              <IconTrash />
+            </button>
+          </div>
+        ))}
+      </div>
+      {deleting && (
+        <ConfirmSheet
+          title="Delete memory?"
+          message={`Mímir forgets "${deleting.text}" in every chat.`}
+          confirmLabel="Delete"
+          onConfirm={() => { update((d) => withoutMemory(d, deleting.id)); }}
+          onClose={() => { setDeleting(null); }}
+        />
+      )}
+    </>
+  );
+}
 
 // Spec: dial.CHG-3
 function MimirSetting() {

@@ -210,6 +210,16 @@ and reconcile what changed.
   Continue. At most `MAX_STEPS` tool calls per answer, then it answers with
   what it found.
 
+- **Memories.** Short notes about the owner (an injury, a preference, a
+  goal) that every chat shares, Varg's own (Spec: MIM-9 to MIM-13; not in
+  Counsel). Every chat's instructions list them with their ids; `remember`
+  saves one when the owner asked or agreed, `forget` drops one when asked,
+  and each shows in the chat as a "Remembered" / "Forgot" line. Skipan →
+  Mímir lists them, each deletable once confirmed. At most `MAX_MEMORIES`,
+  each at most `MEMORY_LENGTH` characters (`mimir.memories`,
+  `mimir.memory-length`). Stored in `mimir_memories`
+  (`AppData.mimir.memories`). Only memories carry over between chats, never
+  messages.
 - **One rulebook.** Every template rule lives in
   [`src/lib/template-check.ts`](src/lib/template-check.ts) (`templateProblems`).
   check:content runs it over the first programs; Mímir runs it over every

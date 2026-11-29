@@ -12,11 +12,11 @@ use serde_json::Value;
 use crate::legacy::{read_chat_item, read_template};
 
 use crate::model::{
-    enum_from_text, enum_text, BlobInfo, Chat, ChatEntry, Guide, ChatItem, ChatMessage, Exercise, HeartRate, PersonalRecord, SavedProgram, Session,
+    enum_from_text, enum_text, BlobInfo, Chat, ChatEntry, Guide, Memory, ChatItem, ChatMessage, Exercise, HeartRate, PersonalRecord, SavedProgram, Session,
     SessionEntry, Snapshot, WorkoutSet,
 };
 use crate::schema::{
-    blobs, exercises, mimir_chats, mimir_items, mimir_messages, personal_records, programs, session_entries, sessions, settings,
+    blobs, exercises, mimir_chats, mimir_items, mimir_memories, mimir_messages, personal_records, programs, session_entries, sessions, settings,
     workout_sets,
 };
 
@@ -156,6 +156,14 @@ struct MessageRow {
     seq: i32,
     body: String,
     chat_id: String,
+}
+
+#[derive(Queryable, Selectable, Insertable, AsChangeset)]
+#[diesel(table_name = mimir_memories, check_for_backend(diesel::sqlite::Sqlite))]
+struct MemoryRow {
+    id: String,
+    text: String,
+    created_at: String,
 }
 
 #[derive(Queryable, Selectable, Insertable, AsChangeset)]
@@ -396,6 +404,9 @@ impl Store {
             for row in mimir_chats::table.select(ChatRow::as_select()).order((mimir_chats::created_at, mimir_chats::id)).load(c)? {
                 snap.mimir_chats.push(Chat { id: row.id, title: row.title, created_at: row.created_at, answering: row.answering });
             }
+            for row in mimir_memories::table.select(MemoryRow::as_select()).order((mimir_memories::created_at, mimir_memories::id)).load(c)? {
+                snap.mimir_memories.push(Memory { id: row.id, text: row.text, created_at: row.created_at });
+            }
             for row in mimir_items::table.select(ItemRow::as_select()).order((mimir_items::chat_id, mimir_items::seq)).load(c)? {
                 let what = format!("chat item {}", row.id);
                 match json_value(&row.body, &what).and_then(|v| read_chat_item(v).map_err(|e| format!("{what}: {e}"))) {
@@ -613,6 +624,26 @@ impl Store {
                 diesel::delete(mimir_chats::table.find(id)).execute(c)?;
                 Ok(())
             })
+        })
+    }
+
+    pub fn save_memory(&self, m: &Memory) -> Result<()> {
+        let row = MemoryRow { id: m.id.clone(), text: m.text.clone(), created_at: m.created_at.clone() };
+        self.with(|c| {
+            diesel::insert_into(mimir_memories::table)
+                .values(&row)
+                .on_conflict(mimir_memories::id)
+                .do_update()
+                .set(&row)
+                .execute(c)?;
+            Ok(())
+        })
+    }
+
+    pub fn delete_memory(&self, id: &str) -> Result<()> {
+        self.with(|c| {
+            diesel::delete(mimir_memories::table.find(id)).execute(c)?;
+            Ok(())
         })
     }
 

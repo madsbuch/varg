@@ -517,6 +517,12 @@ pub enum ChatItem {
     Exercise {
         exercise_id: String,
     },
+    /// A memory Mímir saved or forgot (Spec: MIM-11).
+    Memory {
+        memory_id: String,
+        text: String,
+        forgot: bool,
+    },
     /// Something Mímir read with a tool, as a label (Spec: counsel.CHT-4).
     Query {
         tool: String,
@@ -543,6 +549,15 @@ pub struct ChatEntry<T> {
     pub body: T,
 }
 
+/// A note about the owner that every chat with Mímir shares (MemorySchema).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Memory {
+    pub id: String,
+    pub text: String,
+    pub created_at: String,
+}
+
 /// One conversation with Mímir (ChatSchema).
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -564,6 +579,7 @@ pub struct Snapshot {
     pub prs: Vec<PersonalRecord>,
     pub programs: Vec<SavedProgram>,
     pub mimir_chats: Vec<Chat>,
+    pub mimir_memories: Vec<Memory>,
     pub mimir_items: Vec<ChatEntry<ChatItem>>,
     pub mimir_messages: Vec<ChatEntry<ChatMessage>>,
     /// Rows the store could not read, each with why. The rest still loads;

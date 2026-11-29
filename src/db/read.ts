@@ -9,6 +9,7 @@ import type { AppData } from "../types";
 import {
   ChatItemEntrySchema,
   ChatSchema,
+  MemorySchema,
   ChatMessageEntrySchema,
   ExerciseSchema,
   parseAs,
@@ -30,7 +31,7 @@ export function each<S extends z.ZodType>(rows: readonly unknown[], schema: S, p
   return out;
 }
 
-const emptyData = (): AppData => ({ version: 1, exercises: [], sessions: [], prs: [], programs: [], mimir: { chats: [], items: [], messages: [] } });
+const emptyData = (): AppData => ({ version: 1, exercises: [], sessions: [], prs: [], programs: [], mimir: { chats: [], memories: [], items: [], messages: [] } });
 
 /** What `store_load` sends: the snapshot, every row read on its own. */
 export function readSnapshot(raw: unknown): Loaded {
@@ -47,6 +48,7 @@ export function readSnapshot(raw: unknown): Loaded {
     programs: each(s.programs, SavedProgramSchema, "programs", problems),
     mimir: {
       chats: each(s.mimirChats, ChatSchema, "mimirChats", problems),
+      memories: each(s.mimirMemories, MemorySchema, "mimirMemories", problems),
       items: each(s.mimirItems, ChatItemEntrySchema, "mimirItems", problems),
       messages: each(s.mimirMessages, ChatMessageEntrySchema, "mimirMessages", problems),
     },
@@ -65,7 +67,7 @@ const DataBlobSchema = z.object({
   prs: z.array(z.unknown()),
   programs: z.array(z.unknown()).optional(),
   mimir: z
-    .object({ chats: z.array(z.unknown()).optional(), items: z.array(z.unknown()), messages: z.array(z.unknown()) })
+    .object({ chats: z.array(z.unknown()).optional(), memories: z.array(z.unknown()).optional(), items: z.array(z.unknown()), messages: z.array(z.unknown()) })
     .optional(),
 });
 
@@ -90,7 +92,7 @@ export function readDataBlob(raw: unknown): Loaded {
     sessions: each(b.sessions, SessionSchema, "sessions", problems),
     prs: each(b.prs, PersonalRecordSchema, "prs", problems),
     programs: each(b.programs ?? [], SavedProgramSchema, "programs", problems),
-    mimir: { chats: [], items: [], messages: [] },
+    mimir: { chats: [], memories: [], items: [], messages: [] },
   };
   const m = b.mimir;
   if (m !== undefined) {
@@ -101,6 +103,7 @@ export function readDataBlob(raw: unknown): Loaded {
       chats: old
         ? items.length + messages.length > 0 ? [{ id: FIRST_CHAT, title: "", createdAt: new Date().toISOString(), answering: false }] : []
         : each(m.chats ?? [], ChatSchema, "mimir.chats", problems),
+      memories: each(m.memories ?? [], MemorySchema, "mimir.memories", problems),
       items: each(items, ChatItemEntrySchema, "mimir.items", problems),
       messages: each(messages, ChatMessageEntrySchema, "mimir.messages", problems),
     };

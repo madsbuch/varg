@@ -69,13 +69,13 @@ fn fresh_database_records_the_versions_drizzle_files_map_to() {
     for (_, v) in DRIZZLE_TO_DIESEL {
         assert!(versions.iter().any(|x| x == v), "migration {v} not recorded: {versions:?}");
     }
-    assert_eq!(versions.len(), 7);
+    assert_eq!(versions.len(), 8);
 }
 
 #[test]
 fn schema_matches_migrations() {
     let store = Store::open_in_memory().expect("open");
-    let expect: [(&str, &[&str]); 11] = [
+    let expect: [(&str, &[&str]); 12] = [
         ("exercises", &["id", "name", "category", "metric", "muscles", "built_in", "guide"]),
         ("personal_records", &["id", "exercise_id", "kind", "value", "reps", "date", "session_id", "note", "manual"]),
         ("session_entries", &["id", "session_id", "exercise_id", "position", "note"]),
@@ -86,6 +86,7 @@ fn schema_matches_migrations() {
         ("mimir_items", &["id", "seq", "body", "chat_id"]),
         ("mimir_messages", &["id", "seq", "body", "chat_id"]),
         ("mimir_chats", &["id", "title", "created_at", "answering"]),
+        ("mimir_memories", &["id", "text", "created_at"]),
         ("blobs", &["store", "key", "title", "mime", "created_at", "bytes"]),
     ];
     store
@@ -110,6 +111,7 @@ fn schema_matches_migrations() {
             mimir_items::table.select(ItemRow::as_select()).load(c)?;
             mimir_messages::table.select(MessageRow::as_select()).load(c)?;
             mimir_chats::table.select(ChatRow::as_select()).load(c)?;
+            mimir_memories::table.select(MemoryRow::as_select()).load(c)?;
             blobs::table.select(BlobRow::as_select()).load(c)?;
             Ok(())
         })
@@ -354,6 +356,18 @@ fn an_exercise_mimir_created_keeps_its_guide() {
     assert!(serde_json::from_str::<crate::model::Bend>("-1").is_ok());
 }
 
+// Spec: MIM-9, MIM-12
+#[test]
+fn memories_are_kept_in_order_and_deleted_one_by_one() {
+    let store = Store::open_in_memory().expect("open");
+    let m = |id: &str, at: &str| Memory { id: id.into(), text: format!("note {id}"), created_at: at.into() };
+    store.save_memory(&m("b", "2026-11-29T09:00:00Z")).expect("b");
+    store.save_memory(&m("a", "2026-11-29T08:00:00Z")).expect("a");
+    assert_eq!(store.load().expect("load").mimir_memories, vec![m("a", "2026-11-29T08:00:00Z"), m("b", "2026-11-29T09:00:00Z")]);
+    store.delete_memory("a").expect("delete");
+    assert_eq!(store.load().expect("load").mimir_memories, vec![m("b", "2026-11-29T09:00:00Z")]);
+}
+
 #[test]
 fn settings_and_audio() {
     let store = Store::open_in_memory().expect("open");
@@ -406,6 +420,9 @@ fn wire_fixture_decodes_and_round_trips() {
     store.replace_prs(&sent.prs).expect("prs");
     for p in &sent.programs {
         store.save_program(p).expect("program");
+    }
+    for m in &sent.mimir_memories {
+        store.save_memory(m).expect("memory");
     }
     for chat in &sent.mimir_chats {
         store.save_chat(chat).expect("chat");

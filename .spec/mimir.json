@@ -70,6 +70,59 @@
         "#MIM-7",
         "#counsel.ACT-5"
       ]
+    },
+    {
+      "id": "MIM-9",
+      "text": "Mímir keeps memories: short notes about the owner, such as an injury, a preference or a goal, that every chat shares.",
+      "related": [
+        "#counsel.CHT-1"
+      ]
+    },
+    {
+      "id": "MIM-10",
+      "text": "Every chat's instructions carry all of Mímir's memories.",
+      "related": [
+        "#MIM-9",
+        "#counsel.IDN-2"
+      ]
+    },
+    {
+      "id": "MIM-11",
+      "text": "Mímir saves a memory only when the owner asked it to remember something or agreed to its proposal, and forgets one when the owner asks; each shows in the chat as what was remembered or forgotten.",
+      "related": [
+        "#counsel.ACT-3",
+        "#counsel.CHT-4"
+      ]
+    },
+    {
+      "id": "MIM-12",
+      "text": "Skipan → Mímir lists every memory, and the owner can delete each one there, once they confirm.",
+      "related": [
+        "#dial.CHG-5"
+      ]
+    },
+    {
+      "id": "MIM-13",
+      "text": "A memory is at most `mimir.memory-length` long, and Mímir keeps at most `mimir.memories` of them.",
+      "related": [
+        "#MIM-9"
+      ]
+    }
+  ],
+  "values": [
+    {
+      "id": "mimir.memory-length",
+      "type": "number",
+      "value": 200,
+      "unit": "characters",
+      "description": "The longest one memory may be."
+    },
+    {
+      "id": "mimir.memories",
+      "type": "number",
+      "value": 50,
+      "unit": "memories",
+      "description": "How many memories Mímir keeps at most."
     }
   ]
 }

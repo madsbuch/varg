@@ -8,6 +8,7 @@ import type {
   AppData,
   Chat,
   ChatEntry,
+  Memory,
   ChatItem,
   ChatMessage,
   Exercise,
@@ -81,6 +82,18 @@ export class LocalStoragePersistence implements Persistence {
     return Promise.resolve();
   }
 
+  saveMemory(memory: Memory): Promise<void> {
+    this.cache = { ...this.cache, mimir: { ...this.cache.mimir, memories: this.upsert(this.cache.mimir.memories, memory) } };
+    this.flush();
+    return Promise.resolve();
+  }
+
+  deleteMemory(id: string): Promise<void> {
+    this.cache = { ...this.cache, mimir: { ...this.cache.mimir, memories: this.cache.mimir.memories.filter((m) => m.id !== id) } };
+    this.flush();
+    return Promise.resolve();
+  }
+
   saveChat(chat: Chat): Promise<void> {
     this.cache = { ...this.cache, mimir: { ...this.cache.mimir, chats: this.upsert(this.cache.mimir.chats, chat) } };
     this.flush();
@@ -92,6 +105,7 @@ export class LocalStoragePersistence implements Persistence {
     this.cache = {
       ...this.cache,
       mimir: {
+        ...m,
         chats: m.chats.filter((c) => c.id !== id),
         items: m.items.filter((r) => r.chatId !== id),
         messages: m.messages.filter((r) => r.chatId !== id),

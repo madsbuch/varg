@@ -108,6 +108,14 @@ diesel::table! {
 }
 
 diesel::table! {
+    mimir_memories (id) {
+        id -> Text,
+        text -> Text,
+        created_at -> Text,
+    }
+}
+
+diesel::table! {
     blobs (store, key) {
         store -> Text,
         key -> Text,
@@ -132,5 +140,6 @@ diesel::allow_tables_to_appear_in_same_query!(
     mimir_items,
     mimir_messages,
     mimir_chats,
+    mimir_memories,
     blobs,
 );

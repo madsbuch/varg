@@ -23,7 +23,7 @@
  * (AppData.mimir) with every message, tool call and result. A turn writes
  * as it goes, so stopping it, or the phone ending it, keeps what was done.
  */
-import type { AppData, Chat, ChatEntry, ChatItem, ChatMessage, Exercise, Guide, MotionData, MusicProfile, Template } from "../types";
+import type { AppData, Chat, ChatEntry, ChatItem, ChatMessage, Exercise, Guide, Memory, MotionData, MusicProfile, Template } from "../types";
 import { motionProblems } from "./motion-check";
 import type { MimirSettings, ToolSpec } from "./openrouter";
 import { complete } from "./openrouter";
@@ -66,6 +66,10 @@ export const PURPOSE =
   "Varg is a workout tracker for one athlete: guided workouts, logged strength sessions, indoor rides, records, and the programs the trainer writes with him.";
 /** Tool calls per answer. Spec: counsel.max-steps */
 export const MAX_STEPS = 20;
+/** The longest one memory may be, in characters. Spec: mimir.memory-length */
+export const MEMORY_LENGTH = 200;
+/** How many memories Mímir keeps at most. Spec: mimir.memories */
+export const MAX_MEMORIES = 50;
 
 /* ------------------------------- The chats --------------------------------- */
 
@@ -114,6 +118,7 @@ export function withoutChat(data: AppData, chatId: string): AppData {
   return {
     ...data,
     mimir: {
+      ...m,
       chats: m.chats.filter((c) => c.id !== chatId),
       items: m.items.filter((r) => r.chatId !== chatId),
       messages: m.messages.filter((r) => r.chatId !== chatId),
@@ -169,6 +174,35 @@ function catalogue(exercises: Exercise[]): string {
     .join("\n");
 }
 
+
+/* -------------------------------- Memories --------------------------------- */
+// Notes about the owner every chat shares (Spec: MIM-9). Mímir saves one
+// when the owner asks it to remember or agrees to its proposal, and forgets
+// one when asked; the owner can also delete each in Skipan → Mímir.
+
+/** A new memory, or why not: empty, too long, a duplicate, or no room left. */
+// Spec: MIM-13
+export function withMemory(data: AppData, id: string, text: string, now: string): { data: AppData; memory: Memory } | { problem: string } {
+  const t = text.replace(/\s+/g, " ").trim();
+  if (t === "") return { problem: "text: a memory says something" };
+  if (t.length > MEMORY_LENGTH) return { problem: `text: ${t.length} characters; a memory is at most ${MEMORY_LENGTH}` };
+  const mems = data.mimir.memories;
+  if (mems.some((m) => m.text.toLowerCase() === t.toLowerCase())) return { problem: "text: that is remembered already" };
+  if (mems.length >= MAX_MEMORIES) return { problem: `there are ${MAX_MEMORIES} memories already: forget one first (ask the owner which)` };
+  const memory: Memory = { id, text: t, createdAt: now };
+  return { data: { ...data, mimir: { ...data.mimir, memories: [...mems, memory] } }, memory };
+}
+
+export function withoutMemory(data: AppData, id: string): AppData {
+  return { ...data, mimir: { ...data.mimir, memories: data.mimir.memories.filter((m) => m.id !== id) } };
+}
+
+/** The memories as the instructions carry them. */
+// Spec: MIM-10
+function memoryLines(data: AppData): string {
+  const mems = data.mimir.memories;
+  return mems.length === 0 ? "(none yet)" : mems.map((m) => `- [${m.id}] ${m.text} (${m.createdAt.slice(0, 10)})`).join("\n");
+}
 
 /* --------------------------- Creating exercises ---------------------------- */
 
@@ -273,12 +307,16 @@ You do two things.
 
 2. RECOMMEND. When asked what to do (today, this week), look at the facts first: get_history, get_records, get_readiness, list_workouts. Weigh recent load, what has been neglected, sleep/HRV/Body Battery, and progress. Recommend with recommend_workout (a card that opens the workout). Prefer the library's workouts; propose a new program only when nothing fits. Name the numbers from the history that drove the choice.
 
-You change the app only through save_program, create_exercise and open; never by any other means. open shows the owner a screen or a workout, when they ask to see it.
+You change the app only through save_program, create_exercise, remember, forget and open; never by any other means. open shows the owner a screen or a workout, when they ask to see it.
 
 NEW EXERCISES. When a program needs a movement the catalogue does not have (a SkiErg, say), create it with create_exercise, after the owner asked for it or agreed: its name, category, metric, muscles, up to four short cues, the gear it needs, and an animation you author. Use the new id in programs in a later step, after create_exercise answered. Never use a near miss (Air Boxing for a SkiErg); create the right one. To fix one you created, pass its id as replaces (same metric). The app's own exercises cannot be changed.
 THE ANIMATION. A stage of 100 × 100, x to the right, y down; the ground line is y=90 and feet and hands that touch the ground stand at y=88. The figure faces right. One skeleton: torso 23 (from the hip up, tilted by lean in degrees: 0 upright, 90 lying face down to the right, negative leaning back), arms 12+12 from the shoulder, legs 17+17 from the hip. You give key poses; the app eases between them and solves elbows and knees. Each key: {at (0..1 of the loop), hip [x,y], lean, feet [[far],[near]], hands [[far],[near]], headLean?, spine?, legProjection?}. The far limbs are drawn lighter behind. knees and elbows ([far, near], each 1 or -1) say which way each joint bends for the whole loop: with a limb pointing down, -1 puts the joint forward (right); pointing up, 1 does. Rules, checked before anything is saved: the first key at 0, the last at 1 and equal to the first (a seamless loop, recovery included); every hand within 24 of the shoulder and every foot within 34 of the hip in every frame; everything within 2..98 on the stage and nothing below y=90; supporting hands and feet stay planted; no joint snaps between frames (add a key in between). dur is seconds per loop. props draw what the figure works with, the same in every frame: {"kind":"bar"} (a barbell at the near hand), {"kind":"ball"}, {"kind":"kettlebell"}, {"kind":"cable","anchor":[x,y]} (a handle line from each hand to the anchor: an erg, a pulley), {"kind":"line","from":[x,y],"to":[x,y]} (a fixed part of a machine). An air squat that passes the rules: ${JSON.stringify(EXAMPLE_MOTION)}
 
 Name the chat with name_chat once its topic is clear: two to five words.
+
+MEMORIES. What you remember about the owner, from earlier chats (every chat sees these; nothing else carries over):
+${memoryLines(data)}
+Take them into account. When the owner asks you to remember something (an injury, a preference, a goal, their kit), call remember with one short line in the owner's language. When you learn something worth keeping that they did not ask you to remember, propose it in one line and remember it only if they agree. When they ask you to forget something, or a memory is no longer true and they say so, call forget with its id. At most ${MAX_MEMORIES} memories, each at most ${MEMORY_LENGTH} characters.
 
 Style: short, direct, like a good coach between sets. Markdown is rendered (short lists, bold, a small table when it helps); no long essays. Metric units only (kg, m, km). Program names, schemes and stage labels are labels, not prose: "4 rounds · 8 stations · 40 s work / 20 s rest", "100 push-ups". You have at most ${MAX_STEPS} tool calls per answer.
 
@@ -416,6 +454,22 @@ const TOOLS: ToolSpec[] = [
   {
     type: "function",
     function: {
+      name: "remember",
+      description: "Remember one short line about the owner for every chat, when they asked or agreed.",
+      parameters: { type: "object", properties: { text: { type: "string" } }, required: ["text"] },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "forget",
+      description: "Forget a memory, by its id, when the owner asks.",
+      parameters: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "name_chat",
       description: "Name this chat, two to five words, once its topic is clear.",
       parameters: { type: "object", properties: { title: { type: "string" } }, required: ["title"] },
@@ -430,6 +484,8 @@ const ProgramArgs = z.strictObject({ program: z.unknown(), replaces: z.string().
 const ProgramIdArgs = z.strictObject({ id: z.string().min(1) });
 const RecommendArgs = z.strictObject({ templateId: z.string().min(1), why: z.string() });
 const OpenArgs = z.union([z.strictObject({ screen: z.enum(SCREENS) }), z.strictObject({ workoutId: z.string().min(1) })]);
+const RememberArgs = z.strictObject({ text: z.string() });
+const ForgetArgs = z.strictObject({ id: z.string().min(1) });
 const NameArgs = z.strictObject({ title: z.string().trim().min(1).max(60) });
 
 /* The read tools: everything Mímir knows of the data, none of it able to write. */
@@ -727,6 +783,27 @@ function runTool(ctx: TurnContext, name: string, json: string, emit: (item: Chat
         ctx.open(a);
         return JSON.stringify({ ok: true, opened: a });
       });
+    // Spec: MIM-11
+    case "remember":
+      return with_(RememberArgs, (a) => {
+        const made = withMemory(data, uid("memory"), a.text, now);
+        if ("problem" in made) return JSON.stringify({ ok: false, saved: false, problem: made.problem });
+        const memory = made.memory;
+        ctx.update((d) => {
+          const again = withMemory(d, memory.id, memory.text, now);
+          return "problem" in again ? d : again.data;
+        });
+        emit({ kind: "memory", memoryId: memory.id, text: memory.text, forgot: false });
+        return JSON.stringify({ ok: true, saved: true, id: memory.id });
+      });
+    case "forget":
+      return with_(ForgetArgs, (a) => {
+        const memory = data.mimir.memories.find((m) => m.id === a.id);
+        if (!memory) return JSON.stringify({ ok: false, problem: `no memory "${a.id}"` });
+        ctx.update((d) => withoutMemory(d, memory.id));
+        emit({ kind: "memory", memoryId: memory.id, text: memory.text, forgot: true });
+        return JSON.stringify({ ok: true, forgotten: memory.id });
+      });
     // Spec: counsel.CHT-8
     case "name_chat":
       return with_(NameArgs, (a) => {
@@ -852,6 +929,8 @@ export const TOOL_LABEL: Readonly<Partial<Record<string, string>>> = {
   propose_program: "Checking program",
   recommend_workout: "Picking",
   open: "Opening",
+  remember: "Remembering",
+  forget: "Forgetting",
   name_chat: "Naming the chat",
 };
 

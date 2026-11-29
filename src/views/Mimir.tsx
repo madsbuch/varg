@@ -300,6 +300,9 @@ function Item({ item, find, onSave, onOpen }: {
           )}
         </ProgramCard>
       );
+    // Spec: MIM-11
+    case "memory":
+      return <div className="mimir-query">{item.forgot ? "· Forgot: " : "· Remembered: "}{item.text}</div>;
     // Spec: MIM-7
     case "exercise":
       return <ExerciseCard exerciseId={item.exerciseId} />;

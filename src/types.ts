@@ -12,6 +12,7 @@ import type {
   MotionPropSchema,
   MotionSchema,
   ChatSchema,
+  MemorySchema,
   ChatMessageSchema,
   EmomStationSchema,
   EmomWarmupSchema,
@@ -127,10 +128,13 @@ export interface ChatEntry<T> {
 
 /** One conversation with Mímir. */
 export type Chat = z.infer<typeof ChatSchema>;
+/** A note about the owner that every chat with Mímir shares. */
+export type Memory = z.infer<typeof MemorySchema>;
 
 /** Every chat with Mímir, and every row of each, flat (rows name their chat). */
 export interface MimirChats {
   chats: Chat[];
+  memories: Memory[];
   items: ChatEntry<ChatItem>[];
   messages: ChatEntry<ChatMessage>[];
 }
