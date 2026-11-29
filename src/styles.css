@@ -2423,8 +2423,14 @@ html[data-keyboard="open"] .mimir-starters { margin-top: 0; }
   color: var(--on-accent);
   white-space: pre-wrap;
 }
+/* Mímir's answer: a box on the left, the owner's bubble's counterpart. */
 .mimir-msg.md-msg {
-  align-self: stretch;
+  align-self: flex-start;
+  max-width: 92%;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px 16px 16px 4px;
+  background: var(--panel);
   white-space: normal;
 }
 .mimir-msg.error { color: var(--danger); }
