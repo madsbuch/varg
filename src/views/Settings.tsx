@@ -438,10 +438,15 @@ function GarminSetting() {
               </div>
             ) : garmin.lastSync ? (
               <div className="muted">
-                Synced {formatRelative(garmin.lastSync)} · {garmin.activities.length} watch activities · {garmin.days.length} days · {garmin.details.filter((d) => d.problem === undefined).length} read in detail
+                Synced {formatRelative(garmin.lastSync)} · {garmin.activities.length} activities, {garmin.details.filter((d) => d.problem === undefined).length} read in detail · {garmin.days.length} days{garmin.daysComplete === true ? "" : " · fetching older"}
               </div>
             ) : (
               <div className="muted">{garmin.syncing ? "First sync, fetching a year…" : "Not synced yet."}</div>
+            )}
+            {garmin.pausedUntil !== undefined && (
+              <div style={{ color: "var(--danger)", marginTop: 4 }}>
+                Garmin limit · resumes {new Date(garmin.pausedUntil).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
+              </div>
             )}
             {garmin.problems && garmin.problems.length > 0 && (
               <div style={{ color: "var(--danger)", marginTop: 4, wordBreak: "break-word" }}>

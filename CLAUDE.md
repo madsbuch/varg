@@ -468,7 +468,12 @@ joints and makes limbs shrink in the intermediate frames.
   rate and an output, its original file. The cache only grows: never trim
   it. The history lives under kv keys of its own (activities, days,
   details), written only when it changes; the small state is rewritten on
-  every sync step and must stay small. The file is a ZIP of
+  every sync step and must stay small. Every request goes through
+  `request()`: one at a time, 400 ms apart, a 429 waited out when short
+  (Retry-After) and otherwise a persisted `pausedUntil` that every request
+  and sync respects (FRM-11). Never fire Garmin requests in parallel: the
+  first full-history sync did, and Garmin refused it with 429. A
+  `RateLimited` error is never stored as an activity's failure. The file is a ZIP of
   a FIT file, decoded and measured in a Web Worker (`fit.ts`,
   `fit-worker.ts`): only the numbers are kept (decoupling, EF, VI), never
   the series. Each reader is pure and tested (`scripts/form.test.ts`, with

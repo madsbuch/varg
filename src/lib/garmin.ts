@@ -193,6 +193,10 @@ const GarminStateSchema = z.strictObject({
   /** The oldest day asked for so far, and whether Garmin has nothing before it. */
   daysFrom: z.string().optional(),
   daysComplete: z.boolean().optional(),
+  /** The last day the recent days were fetched in full up to; a sync with a failed part leaves it, so the gap is fetched again. */
+  daysSyncedTo: z.string().optional(),
+  /** Garmin answered 429: no request before this, ISO. Persisted, so a relaunch does not hammer it either. */
+  pausedUntil: z.string().optional(),
   syncing: z.boolean(),
 });
 export type GarminState = z.infer<typeof GarminStateSchema>;
@@ -357,11 +361,71 @@ async function bearer(key: string): Promise<string> {
  * 204/404 (no data for that day); throws with every problem when the answer
  * is not what the schema says, so the part fails in red.
  */
+/** Garmin answered 429 and asked for a longer wait than a sync can hold: nothing more until `until`. */
+export class RateLimited extends Error {
+  constructor(readonly until: number) {
+    super(`Garmin limit · next try ${new Date(until).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`);
+  }
+}
+
+/** Requests go one at a time, at least this far apart: Garmin limits a personal key. */
+const MIN_GAP_MS = 400;
+/** A 429 asking for at most this long is waited out in place (twice at most)… */
+const SHORT_WAIT_MS = 60_000;
+/** …a longer one, or a third, pauses the sync at least this long. */
+const PAUSE_MS = 15 * 60_000;
+
+/**
+ * How long a 429 asks to wait: Retry-After in seconds or as a date, else
+ * 5 s, then 20 s, then a pause. Pure, for the tests.
+ */
+export function retryAfterMs(header: string | null, now: number, attempt: number): number {
+  if (header !== null && header.trim() !== "") {
+    const secs = parseWholeSeconds(header.trim());
+    if (secs !== undefined) return secs * 1000;
+    const at = Date.parse(header);
+    if (Number.isFinite(at)) return Math.max(0, at - now);
+  }
+  return attempt === 0 ? 5_000 : attempt === 1 ? 20_000 : PAUSE_MS;
+}
+const parseWholeSeconds = (s: string): number | undefined => (/^\d+$/.test(s) ? Number.parseInt(s, 10) : undefined);
+
+let queue: Promise<unknown> = Promise.resolve();
+let lastRequestAt = 0;
+let pausedUntil = 0;
+const sleep = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); });
+
+/**
+ * Every Garmin request goes through here: one at a time, MIN_GAP_MS apart,
+ * none while Garmin has asked to wait (Spec: FRM-11). A first sync is a few
+ * hundred requests; fired in parallel, Garmin refused them with 429.
+ */
+// Spec: FRM-11
+export function request(url: string, init: RequestInit): Promise<Response> {
+  const run = async (): Promise<Response> => {
+    for (let attempt = 0; ; attempt++) {
+      if (Date.now() < pausedUntil) throw new RateLimited(pausedUntil);
+      const gap = lastRequestAt + MIN_GAP_MS - Date.now();
+      if (gap > 0) await sleep(gap);
+      lastRequestAt = Date.now();
+      const res = await httpFetch(url, init);
+      if (res.status !== 429) return res;
+      const wait = retryAfterMs(res.headers.get("Retry-After"), Date.now(), attempt);
+      if (wait <= SHORT_WAIT_MS && attempt < 2) { await sleep(wait); continue; }
+      pausedUntil = Date.now() + Math.max(wait, PAUSE_MS);
+      throw new RateLimited(pausedUntil);
+    }
+  };
+  const p = queue.then(run, run);
+  queue = p.catch(() => undefined);
+  return p;
+}
+
 async function get<S extends z.ZodType>(token: string, path: string, schema: S, params: Record<string, string | number> = {}): Promise<z.infer<S> | undefined> {
   const q = new URLSearchParams(Object.entries(params).map(([k, v]) => [k, typeof v === "number" ? v.toString() : v]));
   const qs = q.toString();
   const url = `${BASE}${path}${qs ? `?${qs}` : ""}`;
-  const res = await httpFetch(url, { headers: { Accept: "application/json", Authorization: `Bearer ${token}` } });
+  const res = await request(url, { headers: { Accept: "application/json", Authorization: `Bearer ${token}` } });
   if (res.status === 204 || res.status === 404) return undefined;
   if (res.status === 401) {
     try { kvRemove(TOKEN_KEY); } catch { /* ignore */ }
@@ -378,7 +442,7 @@ async function get<S extends z.ZodType>(token: string, path: string, schema: S, 
 
 /** GET a Garmin path as bytes (the activity file). */
 async function getBytes(token: string, path: string): Promise<Uint8Array> {
-  const res = await httpFetch(`${BASE}${path}`, { headers: { Accept: "*/*", Authorization: `Bearer ${token}` } });
+  const res = await request(`${BASE}${path}`, { headers: { Accept: "*/*", Authorization: `Bearer ${token}` } });
   if (res.status === 401) {
     try { kvRemove(TOKEN_KEY); } catch { /* ignore */ }
     throw new Error("Garmin rejected the token");
@@ -699,27 +763,30 @@ const measured = (p: DayPatch) => Object.entries(p).some(([k, v]) => k !== "date
  * in it is the start of the owner's history.
  */
 // Spec: FRM-1, FRM-8
-async function syncDays(token: string): Promise<{ patches: DayPatch[]; errors: string[]; daysFrom: string; daysComplete: boolean }> {
+async function syncDays(token: string): Promise<{ patches: DayPatch[]; errors: string[]; daysFrom: string; daysComplete: boolean; daysSyncedTo: string | undefined }> {
   const today = localDate(Date.now());
-  const last = state.days[state.days.length - 1]?.date;
+  // Fetched in full up to here; a sync with a failed part did not move it, so the gap is fetched again.
+  const last = state.days.length > 0 ? state.daysSyncedTo : undefined;
   const first = last === undefined;
   const from = first ? shiftDay(today, -DAY_HISTORY) : shiftDay(last < today ? last : today, -DAYS_OVERLAP);
   const recent = await fetchDayRange(token, from, today);
-  const oldest = first ? from : (state.daysFrom ?? state.days[0]?.date ?? from);
-  if (first || state.daysComplete === true) {
-    return { ...recent, daysFrom: oldest, daysComplete: !first && state.daysComplete === true };
+  const syncedTo = recent.errors.length === 0 ? today : state.daysSyncedTo;
+  const oldest = state.daysFrom ?? (first ? from : (state.days[0]?.date ?? from));
+  if (first || state.daysComplete === true || recent.errors.length > 0) {
+    return { ...recent, daysFrom: oldest, daysComplete: state.daysComplete === true, daysSyncedTo: syncedTo };
   }
   const end = shiftDay(oldest, -1);
   const start = shiftDay(oldest, -DAY_HISTORY - 1);
   const older = await fetchDayRange(token, start, end);
   const limit = shiftDay(today, -365 * MAX_HISTORY_YEARS);
-  // A year that failed outright says nothing about where the history starts: try it again.
-  const failed = older.errors.length > 0 && !older.patches.some(measured);
+  // A year with a failed part says nothing certain about where the history starts: try it again.
+  const failed = older.errors.length > 0;
   return {
     patches: [...recent.patches, ...older.patches],
     errors: [...recent.errors, ...older.errors],
     daysFrom: failed ? oldest : start,
     daysComplete: !failed && (!older.patches.some(measured) || start <= limit),
+    daysSyncedTo: syncedTo,
   };
 }
 
@@ -733,6 +800,8 @@ async function fetchDayRange(token: string, from: string, today: string): Promis
       patches.push(...r.values);
       if (r.problems.length > 0) errors.push(`${what}: ${r.problems.length} unreadable (${r.problems[0] ?? ""})`);
     } catch (e) {
+      // Paused: every later part fails the same way; say it once.
+      if (e instanceof RateLimited) { if (!errors.includes(e.message)) errors.push(e.message); return; }
       errors.push(`${what}: ${errorText(e)}`);
     }
   };
@@ -764,7 +833,9 @@ async function fetchProfile(token: string): Promise<{ zones?: GarminState["zones
     })(),
     (async () => {
       try {
-        const r = readFitnessAge(await get(token, `/fitnessage-service/fitnessage/v2/${localDate(Date.now())}`, z.array(z.unknown()), { fullHistoryScan: "true" }));
+        // The docs show a list; Garmin answers one object. Either reads.
+        const raw = await get(token, `/fitnessage-service/fitnessage/v2/${localDate(Date.now())}`, z.union([z.array(z.unknown()), z.looseObject({})]), { fullHistoryScan: "true" });
+        const r = readFitnessAge(raw === undefined ? [] : Array.isArray(raw) ? raw : [raw]);
         if (r.value) out.fitnessAge = r.value;
         if (r.problems.length > 0) errors.push(`Fitness Age: ${r.problems[0] ?? ""}`);
       } catch (e) { errors.push(`Fitness Age: ${errorText(e)}`); }
@@ -805,25 +876,34 @@ async function readActivityDetail(token: string, a: GarminActivity): Promise<Gar
       const stream = await readFitMetrics(await getBytes(token, `/download-service/files/activity/${a.id}`));
       return { id: a.id, at, ...detail, stream };
     } catch (e) {
+      if (e instanceof RateLimited) throw e;
       return { id: a.id, at, ...detail, problem: `${a.name}: file: ${errorText(e)}` };
     }
   } catch (e) {
+    // Garmin's limit is not this activity's fault: it stays due, unread.
+    if (e instanceof RateLimited) throw e;
     return { id: a.id, at, problem: `${a.name}: ${errorText(e)}` };
   }
 }
 
-async function syncDetails(token: string, activities: readonly GarminActivity[]): Promise<GarminDetail[]> {
+async function syncDetails(token: string, activities: readonly GarminActivity[]): Promise<{ details: GarminDetail[]; error?: string }> {
   const due = detailsDue(activities, state.details, Date.now());
   const read: GarminDetail[] = [];
-  // Two at a time: Garmin is a personal API, not a bulk export.
-  for (let i = 0; i < due.length; i += 2) {
-    read.push(...await Promise.all(due.slice(i, i + 2).map((a) => readActivityDetail(token, a))));
+  let error: string | undefined;
+  // One at a time (the request queue spaces them); a rate limit stops here, the rest stay due.
+  for (const a of due) {
+    try {
+      read.push(await readActivityDetail(token, a));
+    } catch (e) {
+      error = errorText(e);
+      break;
+    }
   }
   const byId = new Map(state.details.map((d) => [d.id, d]));
   for (const d of read) byId.set(d.id, d);
   // Details of activities gone from the cache go with them.
   const ids = new Set(activities.map((a) => a.id));
-  return [...byId.values()].filter((d) => ids.has(d.id));
+  return { details: [...byId.values()].filter((d) => ids.has(d.id)), ...(error !== undefined ? { error } : {}) };
 }
 
 let running: Promise<void> | null = null;
@@ -840,12 +920,19 @@ export function syncGarmin(force = false): Promise<void> {
   if (!force && state.lastAttempt && Date.now() - new Date(state.lastAttempt).getTime() < SYNC_EVERY_MS) {
     return Promise.resolve();
   }
+  // Garmin asked to wait: even Sync now waits, or it only earns another refusal.
+  const paused = state.pausedUntil !== undefined ? new Date(state.pausedUntil).getTime() : 0;
+  if (paused > Date.now()) {
+    pausedUntil = Math.max(pausedUntil, paused);
+    return Promise.resolve();
+  }
   running = (async () => {
-    setState({ syncing: true, lastAttempt: new Date().toISOString() });
+    setState({ syncing: true, lastAttempt: new Date().toISOString(), pausedUntil: undefined });
     try {
       const token = await bearer(key);
       const [synced, readiness, ftp, days, profile] = await Promise.all([
-        syncActivities(token),
+        // Every part fails on its own: a refused activity list keeps the cached ones.
+        syncActivities(token).catch((e: unknown) => ({ activities: state.activities, problems: [], complete: state.activitiesComplete === true, error: errorText(e) })),
         fetchReadiness(token),
         fetchFtp(token).then(
           (f) => ({ ok: f }),
@@ -854,12 +941,13 @@ export function syncGarmin(force = false): Promise<void> {
         syncDays(token),
         fetchProfile(token),
       ]);
-      const dayErrors = [...days.errors, ...profile.errors];
+      const dayErrors = [...("error" in synced ? [`Activities: ${synced.error}`] : []), ...days.errors, ...profile.errors];
       const patch: Partial<GarminState> = {
         activities: synced.activities,
         activitiesComplete: synced.complete,
         daysFrom: days.daysFrom,
         daysComplete: days.daysComplete,
+        daysSyncedTo: days.daysSyncedTo,
         problems: synced.problems.length > 0 ? synced.problems : undefined,
         readiness,
         days: mergeDays(state.days, days.patches),
@@ -879,11 +967,14 @@ export function syncGarmin(force = false): Promise<void> {
       setState(patch);
       applyZones();
       // The details come second: the Den and the Saga have the rest meanwhile.
-      setState({ details: await syncDetails(token, synced.activities) });
+      const details = await syncDetails(token, synced.activities);
+      const errors = [...dayErrors, ...(details.error !== undefined ? [`Details: ${details.error}`] : [])];
+      setState({ details: details.details, dayErrors: errors.length > 0 ? [...new Set(errors)] : undefined });
     } catch (e) {
       setState({ error: errorText(e) });
     } finally {
-      setState({ syncing: false });
+      // A rate limit anywhere pauses the next syncs until Garmin allows them; they carry on from there.
+      setState({ syncing: false, pausedUntil: pausedUntil > Date.now() ? new Date(pausedUntil).toISOString() : undefined });
       running = null;
     }
   })();

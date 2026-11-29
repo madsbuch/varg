@@ -419,5 +419,7 @@ export function spans(from: string, to: string, days: number, addDays: (d: strin
 
 /** A failed reading is tried again once it is a day old. */
 export function isDetailStale(d: GarminDetail, now: number): boolean {
+  // Refused for Garmin's rate limit (before the request queue): never read, so due now.
+  if (d.problem?.includes("HTTP 429") === true) return true;
   return d.problem !== undefined && now - new Date(d.at).getTime() > 864e5;
 }

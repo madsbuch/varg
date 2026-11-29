@@ -71,6 +71,11 @@
       "id": "FRM-10",
       "text": "Mímir reads the history month by month, as far back as it goes, with each lift's best per month, and says how far back the record goes when asked about a longer span.",
       "related": ["#FRM-6"]
+    },
+    {
+      "id": "FRM-11",
+      "text": "The app asks Garmin one request at a time, spaced, and honours its rate limit: a short wait is waited out, a longer one pauses syncing until Garmin allows it (shown with the time it resumes) and the next sync carries on where it stopped. A refused part fails alone: what came through is kept, and an activity refused for the limit is not counted as failed but read again.",
+      "related": ["#FRM-1", "#FRM-8"]
     }
   ],
   "values": [

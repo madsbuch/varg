@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { matchSessions, overlapSeconds, parseActivity, type GarminActivity } from "../src/lib/garmin";
 import type { Session } from "../src/types";
+import { must } from "./must";
 
 const T0 = Date.parse("2026-11-10T17:00:00Z");
 const min = (m: number) => m * 60_000;
@@ -61,5 +62,54 @@ describe("matchSessions", () => {
   test("an unfinished session never matches", () => {
     const open: Session = { id: "o", name: "o", date: new Date(T0).toISOString(), entries: [] };
     expect(matchSessions([open], [watch(1, 0, 30)]).size).toBe(0);
+  });
+});
+
+describe("Garmin's rate limit", () => {
+  test("Retry-After in seconds or as a date; without one, 5 s, 20 s, then a pause", async () => {
+    const { retryAfterMs } = await import("../src/lib/garmin");
+    const now = Date.parse("2026-11-29T16:00:00Z");
+    expect(retryAfterMs("30", now, 0)).toBe(30_000);
+    expect(retryAfterMs("Sun, 29 Nov 2026 16:10:00 GMT", now, 0)).toBe(600_000);
+    expect(retryAfterMs(null, now, 0)).toBe(5_000);
+    expect(retryAfterMs(null, now, 1)).toBe(20_000);
+    expect(retryAfterMs("", now, 2)).toBe(15 * 60_000);
+  });
+
+  test("an activity refused for the limit is due again at once", async () => {
+    const { detailsDue } = await import("../src/lib/garmin");
+    const now = Date.parse("2026-11-29T16:00:00Z");
+    const a: GarminActivity = { id: 7, name: "Indoor Cycling", type: "indoor_cycling", start: now - 864e5, seconds: 2700 };
+    expect(detailsDue([a], [{ id: 7, at: new Date(now - 60_000).toISOString(), problem: "Indoor Cycling: Garmin activity-service: HTTP 429" }], now)).toHaveLength(1);
+    expect(detailsDue([a], [{ id: 7, at: new Date(now - 60_000).toISOString(), problem: "Indoor Cycling: Garmin activity-service: HTTP 500" }], now)).toHaveLength(0);
+  });
+});
+
+describe("the request queue", () => {
+  test("one at a time, spaced; a short 429 is waited out; a long one pauses every request after it", async () => {
+    const { request, RateLimited } = await import("../src/lib/garmin");
+    const calls: number[] = [];
+    const answers = [
+      new Response("", { status: 429, headers: { "Retry-After": "0" } }),
+      new Response("ok", { status: 200 }),
+      new Response("ok", { status: 200 }),
+      new Response("", { status: 429, headers: { "Retry-After": "3600" } }),
+    ];
+    const realFetch = globalThis.fetch;
+    if (!("window" in globalThis)) Reflect.set(globalThis, "window", {});
+    Reflect.set(globalThis, "fetch", () => { calls.push(Date.now()); return Promise.resolve(must(answers.shift())); });
+    try {
+      const [a, b] = await Promise.all([request("https://x/a", {}), request("https://x/b", {})]);
+      expect(a.status).toBe(200);
+      expect(b.status).toBe(200);
+      expect(calls).toHaveLength(3);
+      expect(must(calls[2]) - must(calls[1])).toBeGreaterThanOrEqual(390);
+      const outcome = (p: Promise<unknown>) => p.then(() => "answered", (e: unknown) => (e instanceof RateLimited ? "limited" : "failed"));
+      expect(await outcome(request("https://x/c", {}))).toBe("limited");
+      expect(await outcome(request("https://x/d", {}))).toBe("limited");
+      expect(calls).toHaveLength(4); // paused: d never reached Garmin
+    } finally {
+      Reflect.set(globalThis, "fetch", realFetch);
+    }
   });
 });

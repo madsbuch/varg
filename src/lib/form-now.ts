@@ -29,7 +29,8 @@ export function currentForm(data: AppData, g: GarminState = garminSnapshot(), no
 
 /** What did not come through from Garmin, each with why: for Mímir and the Form screen, in red. */
 export function formProblems(g: GarminState): string[] {
-  const failed = g.details.filter((d) => d.problem !== undefined);
+  // Refused for Garmin's limit is not failed: those are read again on the next sync.
+  const failed = g.details.filter((d) => d.problem !== undefined && !d.problem.includes("HTTP 429"));
   return [
     ...(g.error !== undefined ? [g.error] : []),
     ...(g.dayErrors ?? []),
