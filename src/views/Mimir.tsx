@@ -228,18 +228,13 @@ export default function Mimir({ goto, openWorkout }: { goto: (t: Tab, view?: Sag
               submit(draft);
             }}
           >
+            {/* Enter is a new line; only Send sends. */}
             <textarea
-              rows={2}
+              rows={3}
               value={draft}
               placeholder={missing === null ? "Ask Mímir" : `${missing} · Skipan first`}
               disabled={missing !== null}
               onChange={(e) => { setDraft(e.target.value); }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  submit(draft);
-                }
-              }}
             />
             <button className="btn primary" style={{ width: "auto" }} disabled={missing !== null || turn.busy !== null || !draft.trim()}>
               Send
