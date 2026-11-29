@@ -7,18 +7,38 @@
   "requirements": [
     {
       "id": "SKP-1",
-      "text": "The app has one entry to its settings, in its main menu, named \"Skipan\".",
+      "text": "The app has one entry to its settings: a gear in the top-right corner of every screen the tabs lead to, not a tab; on the settings it shows as the current place and closes them.",
       "related": [
         "#dial.ENT-1",
-        "#dial.ENT-4"
-      ]
+        "#dial.ENT-4",
+        "#dial.ENT-6",
+        "#dial.ENT-7"
+      ],
+      "history": [
+        {
+          "version": 1,
+          "text": "The app has one entry to its settings, in its main menu, named \"Skipan\".",
+          "reason": "The tab bar keeps the places only; the settings moved to the header's right side, as the owner asked.",
+          "date": "2026-11-29"
+        }
+      ],
+      "version": 2
     },
     {
       "id": "SKP-2",
-      "text": "The song library (the song sets with their songs, new songs, and the workouts' own tracks) is in Fræði; the settings keep only the default music for every workout and the kie.ai key.",
+      "text": "The song library (the song sets with their songs, new songs, and the workouts' own tracks) is in the Saga's Lore; the settings keep only the default music for every workout and the kie.ai key.",
       "related": [
         "#dial.SEC-3"
-      ]
+      ],
+      "history": [
+        {
+          "version": 1,
+          "text": "The song library (the song sets with their songs, new songs, and the workouts' own tracks) is in Fræði; the settings keep only the default music for every workout and the kie.ai key.",
+          "reason": "Fræði became the Saga's Lore when the two tabs were combined.",
+          "date": "2026-11-29"
+        }
+      ],
+      "version": 2
     },
     {
       "id": "SKP-3",
@@ -28,6 +48,10 @@
         "#dial.SEC-7",
         "#dial.SEC-8"
       ]
+    },
+    {
+      "id": "SKP-4",
+      "text": "The tab bar holds the places: Den, Hunt, Mímir and Saga; the Saga holds the log, the records and the lore (the exercise and music libraries)."
     }
   ],
   "values": [

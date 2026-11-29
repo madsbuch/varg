@@ -8,7 +8,7 @@
  * problem the app shows in red, never as a quietly missing row.
  */
 import { invoke } from "@tauri-apps/api/core";
-import type { Chat, ChatEntry, ChatItem, Memory, ChatMessage, Exercise, PersonalRecord, SavedProgram, Session } from "../types";
+import type { CalendarEntry, Chat, ChatEntry, ChatItem, Memory, ChatMessage, Exercise, PersonalRecord, SavedProgram, Session } from "../types";
 import { readSnapshot } from "./read";
 import { freshData, mergeBuiltIns, STORAGE_KEY } from "../lib/store";
 import { kvGet } from "../lib/kv";
@@ -57,7 +57,13 @@ export function prWire(p: PersonalRecord) {
 }
 
 export function programWire(p: SavedProgram) {
-  return { id: p.id, template: p.template, savedAt: p.savedAt };
+  return { id: p.id, template: p.template, savedAt: p.savedAt, oneOff: p.oneOff === true };
+}
+
+export function calendarWire(e: CalendarEntry) {
+  return e.note !== undefined
+    ? { id: e.id, date: e.date, templateId: e.templateId, note: e.note, createdAt: e.createdAt }
+    : { id: e.id, date: e.date, templateId: e.templateId, createdAt: e.createdAt };
 }
 
 export function chatWire<T>(row: ChatEntry<T>) {
@@ -128,6 +134,14 @@ export class RustPersistence implements Persistence {
 
   async deleteProgram(id: string): Promise<void> {
     await invoke("store_delete_program", { id });
+  }
+
+  async saveCalendarEntry(entry: CalendarEntry): Promise<void> {
+    await invoke("store_save_calendar_entry", { entry: calendarWire(entry) });
+  }
+
+  async deleteCalendarEntry(id: string): Promise<void> {
+    await invoke("store_delete_calendar_entry", { id });
   }
 
   async saveMemory(memory: Memory): Promise<void> {

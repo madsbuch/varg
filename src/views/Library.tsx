@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Category, Exercise } from "../types";
 import { useApp } from "../lib/app-context";
 import { libraryFor } from "../lib/library";
@@ -28,7 +28,11 @@ const METRIC_LABEL: Record<Exercise["metric"], string> = {
   distance_time: "km + time",
 };
 
-export default function Library() {
+/**
+ * Lore: the exercise library, and the music library inside it. A part of
+ * the Saga (its header comes from there), not a tab of its own.
+ */
+export default function Library({ header }: { header: ReactNode }) {
   const { data } = useApp();
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<Category | "all">("all");
@@ -60,8 +64,7 @@ export default function Library() {
 
   return (
     <div className="screen">
-      <div className="eyebrow">Fræði · Old Norse for lore</div>
-      <h2 className="screen-title">Exercise library</h2>
+      {header}
 
       <button className="list-item" style={{ marginBottom: 12 }} onClick={() => { push({ page: "music" }); }}>
         <IconMusic width={24} height={24} style={{ flexShrink: 0 }} />

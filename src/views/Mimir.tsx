@@ -30,6 +30,8 @@ import { IconChats, IconPlus, IconSend, IconTrash, IconWell } from "../component
 import { Markdown } from "../components/Markdown";
 import ExerciseAnim from "../components/ExerciseAnim";
 import { libraryFor } from "../lib/library";
+import { SettingsGear } from "../components/ScreenHeader";
+import { dayLabel, entryTemplate, isDone } from "../lib/calendar";
 import { schemeOf } from "../lib/plan";
 
 const STARTERS = [
@@ -98,7 +100,7 @@ export default function Mimir({ goto, openWorkout }: { goto: (t: Tab, view?: Sag
       hunt: ["train"],
       saga: ["history", "sessions"],
       records: ["history", "records"],
-      fraedi: ["library"],
+      lore: ["history", "lore"],
       skipan: ["settings"],
     };
     const [tab, saga] = where[target.screen];
@@ -158,6 +160,7 @@ export default function Mimir({ goto, openWorkout }: { goto: (t: Tab, view?: Sag
         >
           <IconPlus />
         </button>
+        <SettingsGear />
       </header>
 
       {missing !== null && (
@@ -316,6 +319,9 @@ function Item({ item, find, onSave, onOpen }: {
           )}
         </ProgramCard>
       );
+    // Spec: CAL-2
+    case "calendar":
+      return <CalendarCard entryIds={item.entryIds} />;
     // Spec: MIM-11
     case "memory":
       return <div className="mimir-query">{item.forgot ? "Forgot · " : "Remembered · "}{item.text}</div>;
@@ -332,6 +338,30 @@ function Item({ item, find, onSave, onOpen }: {
       );
     }
   }
+}
+
+/** Days Mímir planned: each entry as it is on the calendar now (moved, done or removed since). */
+function CalendarCard({ entryIds }: { entryIds: string[] }) {
+  const { data } = useApp();
+  const rows = entryIds.map((id) => data.calendar.find((e) => e.id === id));
+  const live = rows.filter((e) => e !== undefined).sort((a, b) => a.date.localeCompare(b.date));
+  const gone = rows.length - live.length;
+  return (
+    <div className="card mimir-card mimir-plan">
+      <div className="mimir-plan-head">Planned · {live.length} {live.length === 1 ? "day" : "days"}</div>
+      {live.map((e) => (
+        <div key={e.id} className="mimir-plan-row">
+          <span className="mimir-plan-day">{dayLabel(e.date)}</span>
+          <span className="mimir-plan-what">
+            {entryTemplate(data.programs, e)?.name ?? "Program gone"}
+            {e.note !== undefined && <span className="muted"> · {e.note}</span>}
+          </span>
+          {isDone(data, e) && <span className="chip accent">Done</span>}
+        </div>
+      ))}
+      {gone > 0 && <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>{gone} since removed</div>}
+    </div>
+  );
 }
 
 /** An exercise Mímir created: its animation, as the player will show it, and its cues. */

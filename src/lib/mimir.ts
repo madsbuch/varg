@@ -23,7 +23,7 @@
  * (AppData.mimir) with every message, tool call and result. A turn writes
  * as it goes, so stopping it, or the phone ending it, keeps what was done.
  */
-import type { AppData, Chat, ChatEntry, ChatItem, ChatMessage, Exercise, Guide, Memory, MotionData, MusicProfile, Template } from "../types";
+import type { AppData, CalendarEntry, Chat, ChatEntry, ChatItem, ChatMessage, Exercise, Guide, Memory, MotionData, MusicProfile, Template } from "../types";
 import { checkMotion } from "./motion-checker";
 import type { MimirSettings, ToolSpec } from "./openrouter";
 import { complete } from "./openrouter";
@@ -37,9 +37,11 @@ import { loadFtp } from "./ride";
 import { loadHrZones } from "./hr";
 import { errorText } from "./http";
 import { uid, upsertExercise } from "./store";
+import { addDays, dayLabel, dayOf, entriesOn, entryTemplate, isDone, withEntry, withoutEntry } from "./calendar";
 import { z } from "zod";
 import {
   CategorySchema,
+  DaySchema,
   GearIdSchema,
   GuideSchema,
   MetricSchema,
@@ -313,10 +315,12 @@ You do two things.
 
 2. RECOMMEND. When asked what to do (today, this week), look at the facts first: get_history, get_records, get_readiness, list_workouts. Weigh recent load, what has been neglected, sleep/HRV/Body Battery, and progress. Recommend with recommend_workout (a card that opens the workout). Prefer the library's workouts; propose a new program only when nothing fits. Name the numbers from the history that drove the choice.
 
-You change the app only through save_program, create_exercise, remember, forget and open; never by any other means. open shows the owner a screen or a workout, when they ask to see it.
+You change the app only through save_program, create_exercise, schedule, unschedule, remember, forget and open; never by any other means. open shows the owner a screen or a workout, when they ask to see it.
 
 NEW EXERCISES. When a program needs a movement the catalogue does not have (a SkiErg, say), create it with create_exercise, after the owner asked for it or agreed: its name, category, metric, muscles, up to four short cues, the gear it needs, and an animation you author. Use the new id in programs in a later step, after create_exercise answered. Never use a near miss (Air Boxing for a SkiErg); create the right one. To fix one you created, pass its id as replaces (same metric). The app's own exercises cannot be changed.
 THE ANIMATION. A stage of 100 × 100, x to the right, y down; the ground line is y=90 and feet and hands that touch the ground stand at y=88. The figure faces right. One skeleton: torso 23 (from the hip up, tilted by lean in degrees: 0 upright, 90 lying face down to the right, negative leaning back), arms 12+12 from the shoulder, legs 17+17 from the hip. You give key poses; the app eases between them and solves elbows and knees. Each key: {at (0..1 of the loop), hip [x,y], lean, feet [[far],[near]], hands [[far],[near]], headLean?, spine?, legProjection?}. The far limbs are drawn lighter behind. knees and elbows ([far, near], each 1 or -1) say which way each joint bends for the whole loop: with a limb pointing down, -1 puts the joint forward (right); pointing up, 1 does. Rules, checked before anything is saved: the first key at 0, the last at 1 and equal to the first (a seamless loop, recovery included); every hand within 24 of the shoulder and every foot within 34 of the hip in every frame; everything within 2..98 on the stage and nothing below y=90; supporting hands and feet stay planted; no joint snaps between frames (add a key in between). dur is seconds per loop. props draw what the figure works with, the same in every frame: {"kind":"bar"} (a barbell at the near hand), {"kind":"ball"}, {"kind":"kettlebell"}, {"kind":"cable","anchor":[x,y]} (a handle line from each hand to the anchor: an erg, a pulley), {"kind":"line","from":[x,y],"to":[x,y]} (a fixed part of a machine). An air squat that passes the rules: ${JSON.stringify(EXAMPLE_MOTION)}
+
+THE CALENDAR. The Den shows today and the coming days from the workout calendar. When the owner plans days with you (a week, tomorrow), read get_calendar first, then put the workouts on their days: schedule for programs that are in the Hunt, or save_program with day for a one-off made for that day (it lives on the calendar only, never in the Hunt; prefer it to cluttering the Hunt with programs for a single day). One entry per workout; a rest day needs none. A note is a short label ("Aerobic base flush"), not a sentence. To move a workout, unschedule it and schedule it on the new day. Plan only when asked or agreed; describe the plan in a few lines after, the calendar card shows the days.
 
 Name the chat with name_chat once its topic is clear: two to five words.
 
@@ -352,12 +356,14 @@ const PROGRAM_PARAMS = {
   properties: {
     program: { type: "object", description: "The program, in the format from the instructions." },
     replaces: { type: "string", description: "Id of the owner's saved program this replaces, if any." },
+    day: { type: "string", description: "save_program only: YYYY-MM-DD. A one-off made for that day: put on the calendar, never listed in the Hunt." },
+    note: { type: "string", description: "With day: a short label for the calendar." },
   },
   required: ["program"],
 };
 
 /** The screens open can show, by the names the owner knows them by. */
-const SCREENS = ["den", "hunt", "saga", "records", "fraedi", "skipan"] as const;
+const SCREENS = ["den", "hunt", "saga", "records", "lore", "skipan"] as const;
 export type Screen = (typeof SCREENS)[number];
 
 const TOOLS: ToolSpec[] = [
@@ -390,6 +396,46 @@ const TOOLS: ToolSpec[] = [
       name: "list_workouts",
       description: "Every program in the Hunt: id, name, kind, level, length, number of exercises, scheme. get_program gives one in full.",
       parameters: { type: "object", properties: {} },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "get_calendar",
+      description: "The workout calendar: each day's planned workouts (id, program, note, one-off, done). Default from today, 14 days.",
+      parameters: {
+        type: "object",
+        properties: { from: { type: "string", description: "First day, YYYY-MM-DD." }, days: { type: "integer", description: "How many days, 1-60." } },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "schedule",
+      description: "Put programs from the Hunt on days, when the owner asked for a plan or agreed to one. All or none.",
+      parameters: {
+        type: "object",
+        properties: {
+          entries: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: { date: { type: "string", description: "YYYY-MM-DD" }, templateId: { type: "string" }, note: { type: "string", description: "A short label: why this day (\"Aerobic base flush\")." } },
+              required: ["date", "templateId"],
+            },
+          },
+        },
+        required: ["entries"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "unschedule",
+      description: "Take a planned workout off the calendar, by its entry id.",
+      parameters: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
     },
   },
   {
@@ -450,7 +496,7 @@ const TOOLS: ToolSpec[] = [
     type: "function",
     function: {
       name: "open",
-      description: "Show the owner a screen (den: home, hunt: workouts, saga: logged sessions, records, fraedi: exercise library, skipan: settings) or a workout by id, when they ask to see it.",
+      description: "Show the owner a screen (den: today and the coming days, hunt: workouts, saga: logged sessions, records, lore: exercise and music library, skipan: settings) or a workout by id, when they ask to see it.",
       parameters: {
         type: "object",
         properties: { screen: { type: "string", enum: [...SCREENS] }, workoutId: { type: "string" } },
@@ -486,7 +532,18 @@ const TOOLS: ToolSpec[] = [
 /* Each tool's arguments, strict: the model's JSON is typed before a tool runs. */
 const NoArgs = z.strictObject({});
 const HistoryArgs = z.strictObject({ days: z.int().min(1).max(3650).optional() });
-const ProgramArgs = z.strictObject({ program: z.unknown(), replaces: z.string().min(1).optional() });
+const ProgramArgs = z.strictObject({
+  program: z.unknown(),
+  replaces: z.string().min(1).optional(),
+  /** Made for this day: a one-off on the calendar, never in the Hunt (Spec: CAL-4). */
+  day: DaySchema.optional(),
+  note: z.string().trim().min(1).max(60).optional(),
+});
+const CalendarArgs = z.strictObject({ from: DaySchema.optional(), days: z.int().min(1).max(60).optional() });
+const ScheduleArgs = z.strictObject({
+  entries: z.array(z.strictObject({ date: DaySchema, templateId: z.string().min(1), note: z.string().trim().min(1).max(60).optional() })).min(1).max(31),
+});
+const UnscheduleArgs = z.strictObject({ id: z.string().min(1) });
 const ProgramIdArgs = z.strictObject({ id: z.string().min(1) });
 const RecommendArgs = z.strictObject({ templateId: z.string().min(1), why: z.string() });
 const OpenArgs = z.union([z.strictObject({ screen: z.enum(SCREENS) }), z.strictObject({ workoutId: z.string().min(1) })]);
@@ -576,9 +633,33 @@ function listWorkouts(data: AppData): string {
         minutes: len ? Math.round(len.seconds / 60) : undefined,
         scheme: schemeOf(t.plan),
         exercises: templateExerciseIds(t).length,
+        ...(data.programs.some((p) => p.id === t.id && p.oneOff === true) ? { oneOff: true } : {}),
       };
     }),
   );
+}
+
+/** The calendar from a day on: each day's entries, with their program and whether it was done. */
+// Spec: CAL-2
+function getCalendar(data: AppData, args: z.infer<typeof CalendarArgs>, today: string): string {
+  const from = args.from ?? today;
+  const days = args.days ?? 14;
+  const out = Array.from({ length: days }, (_, i) => addDays(from, i)).map((date) => ({
+    date,
+    weekday: dayLabel(date),
+    entries: entriesOn(data, date).map((e) => {
+      const t = entryTemplate(data.programs, e);
+      return {
+        id: e.id,
+        templateId: e.templateId,
+        name: t?.name ?? "(program gone)",
+        ...(e.note !== undefined ? { note: e.note } : {}),
+        ...(data.programs.some((p) => p.id === e.templateId && p.oneOff === true) ? { oneOff: true } : {}),
+        done: isDone(data, e),
+      };
+    }),
+  }));
+  return JSON.stringify({ today, days: out });
 }
 
 /** One program in full, in the shape save_program takes it back. */
@@ -669,10 +750,50 @@ function checkedProgram(data: AppData, args: z.infer<typeof ProgramArgs>): { tem
 
 /** Save a program as the owner's: all of it or, on any problem, nothing. */
 // Spec: counsel.ACT-2, counsel.ACT-4, counsel.ACT-5
-export function saveProgramAction(data: AppData, args: z.infer<typeof ProgramArgs>, now: string): { data: AppData; template: Template } | { problems: string[] } {
+export function saveProgramAction(
+  data: AppData,
+  args: z.infer<typeof ProgramArgs>,
+  now: string,
+  entryId?: string,
+): { data: AppData; template: Template } | { problems: string[] } {
+  if (args.day !== undefined && args.replaces !== undefined) return { problems: ["day: a program saved for a day is new; pass either day or replaces"] };
+  if (args.day !== undefined && args.day < dayOf(new Date(now).getTime())) return { problems: [`day: ${args.day} has passed`] };
   const checked = checkedProgram(data, args);
   if ("problems" in checked) return checked;
-  return { data: withProgram(data, checked.template, now), template: checked.template };
+  const template = checked.template;
+  // A one-off stays one when it is changed.
+  const oneOff = args.day !== undefined || data.programs.some((p) => p.id === template.id && p.oneOff === true);
+  let next = withProgram(data, template, now, oneOff);
+  // Spec: CAL-4
+  if (args.day !== undefined) {
+    next = withEntry(next, { id: entryId ?? uid("cal"), date: args.day, templateId: template.id, createdAt: now, ...(args.note !== undefined ? { note: args.note } : {}) });
+  }
+  return { data: next, template };
+}
+
+/** Put programs on days, all or none. */
+// Spec: CAL-2, counsel.ACT-5
+export function scheduleAction(
+  data: AppData,
+  args: z.infer<typeof ScheduleArgs>,
+  now: string,
+  ids: readonly string[],
+): { data: AppData; entries: CalendarEntry[] } | { problems: string[] } {
+  const today = dayOf(new Date(now).getTime());
+  const problems: string[] = [];
+  args.entries.forEach((e, i) => {
+    if (!data.programs.some((p) => p.id === e.templateId)) problems.push(`entries[${i}].templateId: no program "${e.templateId}"; call list_workouts`);
+    if (e.date < today) problems.push(`entries[${i}].date: ${e.date} has passed`);
+  });
+  if (problems.length > 0) return { problems };
+  const entries = args.entries.map((e, i): CalendarEntry => ({
+    id: ids[i] ?? uid("cal"),
+    date: e.date,
+    templateId: e.templateId,
+    createdAt: now,
+    ...(e.note !== undefined ? { note: e.note } : {}),
+  }));
+  return { data: entries.reduce(withEntry, data), entries };
 }
 
 /** Mark a proposed program's card saved, with the program saved, in one change. */
@@ -714,6 +835,7 @@ function queryLabel(name: string, json: string): string | null {
     case "get_records": return "Read the records";
     case "get_readiness": return "Read the watch";
     case "list_workouts": return "Read the Hunt";
+    case "get_calendar": return "Read the calendar";
     case "get_program": {
       const a = parseJsonAs(ProgramIdArgs, json);
       return `Read ${a.ok ? a.value.id : "a program"}`;
@@ -754,16 +876,48 @@ function runReadOrAction(ctx: TurnContext, name: string, json: string, emit: (it
     case "get_program": return with_(ProgramIdArgs, (a) => getProgram(data, a));
     case "save_program":
       return with_(ProgramArgs, (a) => {
-        const saved = saveProgramAction(data, a, now);
+        const entryId = uid("cal");
+        const saved = saveProgramAction(data, a, now, entryId);
         if ("problems" in saved) return JSON.stringify({ ok: false, saved: false, problems: saved.problems });
         const template = saved.template;
         ctx.update((d) => {
-          const again = saveProgramAction(d, a, now);
+          const again = saveProgramAction(d, a, now, entryId);
           return "problems" in again ? d : again.data;
         });
         emit(a.replaces === undefined ? { kind: "program", template, saved: true } : { kind: "program", template, replaces: a.replaces, saved: true });
+        if (a.day !== undefined) emit({ kind: "calendar", entryIds: [entryId] });
         const len = templateLength(template);
-        return JSON.stringify({ ok: true, saved: true, id: template.id, scheme: schemeOf(template.plan), minutes: len ? Math.round(len.seconds / 60) : undefined });
+        return JSON.stringify({
+          ok: true,
+          saved: true,
+          id: template.id,
+          ...(a.day !== undefined ? { oneOff: true, day: a.day, entryId } : {}),
+          scheme: schemeOf(template.plan),
+          minutes: len ? Math.round(len.seconds / 60) : undefined,
+        });
+      });
+    case "get_calendar": return with_(CalendarArgs, (a) => getCalendar(data, a, dayOf(new Date(now).getTime())));
+    // Spec: CAL-2
+    case "schedule":
+      return with_(ScheduleArgs, (a) => {
+        const ids = a.entries.map(() => uid("cal"));
+        const done = scheduleAction(data, a, now, ids);
+        if ("problems" in done) return JSON.stringify({ ok: false, saved: false, problems: done.problems });
+        ctx.update((d) => {
+          const again = scheduleAction(d, a, now, ids);
+          return "problems" in again ? d : again.data;
+        });
+        emit({ kind: "calendar", entryIds: ids });
+        return JSON.stringify({ ok: true, saved: true, entries: done.entries.map((e) => ({ id: e.id, date: e.date, templateId: e.templateId })) });
+      });
+    case "unschedule":
+      return with_(UnscheduleArgs, (a) => {
+        const entry = data.calendar.find((e) => e.id === a.id);
+        if (!entry) return JSON.stringify({ ok: false, problem: `no calendar entry "${a.id}"; call get_calendar` });
+        const name = entryTemplate(data.programs, entry)?.name ?? entry.templateId;
+        ctx.update((d) => withoutEntry(d, a.id));
+        emit({ kind: "query", tool: "unschedule", label: `Took ${name} off ${dayLabel(entry.date)}` });
+        return JSON.stringify({ ok: true, removed: a.id });
       });
     case "propose_program":
       return with_(ProgramArgs, (a) => {
@@ -938,6 +1092,9 @@ export const TOOL_LABEL: Readonly<Partial<Record<string, string>>> = {
   get_readiness: "Reading the watch",
   list_workouts: "Reading the library",
   get_program: "Reading a program",
+  get_calendar: "Reading the calendar",
+  schedule: "Planning",
+  unschedule: "Planning",
   save_program: "Saving program",
   create_exercise: "Creating exercise",
   propose_program: "Checking program",

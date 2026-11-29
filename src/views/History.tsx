@@ -4,6 +4,8 @@ import { useApp } from "../lib/app-context";
 import { formatSeconds } from "../lib/units";
 import { SessionDetails, sessionSeconds } from "../components/SessionDetails";
 import { Segmented, Stat } from "../components/ui";
+import { ScreenHeader } from "../components/ScreenHeader";
+import Library from "./Library";
 import Records from "./Records";
 import { IconScroll } from "../components/icons";
 import { WatchDetails, WatchRow } from "../components/Watch";
@@ -39,7 +41,7 @@ export function SessionRow({ session, watch, onOpen }: {
   );
 }
 
-export type SagaView = "sessions" | "records";
+export type SagaView = "sessions" | "records" | "lore";
 
 type Entry =
   | { kind: "session"; at: number; session: Session }
@@ -47,7 +49,8 @@ type Entry =
 
 /**
  * Saga: the athlete's story. Every finished session, newest first and
- * grouped by month, and (under Afrek) the personal records they set.
+ * grouped by month (Log), the personal records they set (Records), and
+ * the lore: the exercise library with the music library inside it.
  */
 export default function History({ view, setView }: {
   view: SagaView;
@@ -99,21 +102,27 @@ export default function History({ view, setView }: {
   // Looked up by id so a delete from the sheet closes it cleanly.
   const open = openId ? data.sessions.find((s) => s.id === openId) : undefined;
 
-  return (
-    <div className="screen">
-      <div className="eyebrow">Saga · Old Norse for story</div>
-      <h2 className="screen-title">{view === "records" ? "Great deeds" : "Every hunt"}</h2>
-
+  const header = (
+    <>
+      <ScreenHeader eyebrow="Saga · Old Norse for story" title={view === "records" ? "Great deeds" : view === "lore" ? "Lore" : "Every hunt"} />
       <div style={{ marginBottom: 16 }}>
         <Segmented
           value={view}
           options={[
-            { value: "sessions", label: "Sessions" },
-            { value: "records", label: "Afrek · Records" },
+            { value: "sessions", label: "Log" },
+            { value: "records", label: "Records" },
+            { value: "lore", label: "Lore" },
           ]}
           onChange={setView}
         />
       </div>
+    </>
+  );
+  if (view === "lore") return <Library header={header} />;
+
+  return (
+    <div className="screen">
+      {header}
 
       {view === "records" ? <Records /> : <>
 

@@ -35,9 +35,9 @@ import {
   SideSchema,
   TemplateSchema,
 } from "../src/lib/schema";
-import { chatRowWire, chatWire, memoryWire, exerciseWire, programWire, prWire, sessionWire } from "../src/db/rust";
+import { calendarWire, chatRowWire, chatWire, memoryWire, exerciseWire, programWire, prWire, sessionWire } from "../src/db/rust";
 import { readDataBlob, readSnapshot } from "../src/db/read";
-import type { Chat, ChatItem, ChatMessage, Exercise, Memory, Session } from "../src/types";
+import type { CalendarEntry, Chat, ChatItem, ChatMessage, Exercise, Memory, Session } from "../src/types";
 import { must } from "./must";
 
 /** A value as it comes back from JSON: undefined fields gone. */
@@ -128,6 +128,10 @@ const mimirExercise: Exercise = {
     },
   },
 };
+const calendar: CalendarEntry[] = [
+  { id: "cal-1", date: "2026-11-30", templateId: "tpl-ride-z2-40", note: "Aerobic base flush", createdAt: "2026-11-29T08:00:00.000Z" },
+  { id: "cal-2", date: "2026-12-01", templateId: "mimir-tue", createdAt: "2026-11-29T08:00:00.000Z" },
+];
 const memories: Memory[] = [{ id: "memory-1", text: "Left knee: no jumps", createdAt: "2026-11-29T08:00:00.000Z" }];
 const chats: Chat[] = [
   { id: "chat-a", title: "", createdAt: "2026-11-27T08:00:00.000Z", answering: false },
@@ -140,7 +144,11 @@ const wire = json({
   exercises: [...seedExercises().map((e) => exerciseWire({ ...e, deprecated: true })), exerciseWire(mimirExercise)],
   sessions: [sessionWire(session)],
   prs: [prWire({ id: "p", exerciseId: "ex-push-up", kind: "1rm", value: 100.5, reps: 5, date: "2026-11-01", manual: true })],
-  programs: firstPrograms().map((t) => programWire({ id: t.id, template: t, savedAt: "2026-11-17" })),
+  programs: [
+    ...firstPrograms().map((t) => programWire({ id: t.id, template: t, savedAt: "2026-11-17" })),
+    programWire({ id: "mimir-tue", template: { ...emomTpl, id: "mimir-tue" }, savedAt: "2026-11-29", oneOff: true }),
+  ],
+  calendar: calendar.map(calendarWire),
   mimirChats: chats.map(chatRowWire),
   mimirMemories: memories.map(memoryWire),
   mimirItems: items.map((body, i) => chatWire({ id: `i${i}`, chatId: i < 3 ? "chat-a" : "chat-b", seq: i + 1, body })),
@@ -174,11 +182,13 @@ describe("the bridge", () => {
     expect(json(data.sessions)).toEqual(json([session]));
     expect(data.exercises.length).toBe(seedExercises().length + 1);
     expect(data.exercises.find((e) => e.id === mimirExercise.id)).toEqual(mimirExercise);
-    expect(data.programs.length).toBe(firstPrograms().length);
+    expect(data.programs.length).toBe(firstPrograms().length + 1);
     for (const it of items) expect(parseAs(ChatItemSchema, json(it)).ok).toBe(true);
     for (const m of messages) expect(parseAs(ChatMessageSchema, json(m)).ok).toBe(true);
     expect(data.mimir.chats).toEqual(chats);
     expect(data.mimir.memories).toEqual(memories);
+    expect(data.calendar).toEqual(calendar);
+    expect(data.programs.find((p) => p.id === "mimir-tue")?.oneOff).toBe(true);
     expect(data.mimir.items.map((r) => r.chatId)).toEqual(items.map((_, i) => (i < 3 ? "chat-a" : "chat-b")));
   });
 

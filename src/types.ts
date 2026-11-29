@@ -11,6 +11,7 @@ import type {
   GuideSchema,
   MotionPropSchema,
   MotionSchema,
+  CalendarEntrySchema,
   ChatSchema,
   MemorySchema,
   ChatMessageSchema,
@@ -110,6 +111,9 @@ export type Template = z.infer<typeof TemplateSchema>;
 
 /* ---------------------------------- Mímir --------------------------------- */
 
+/** A workout planned for a day. */
+export type CalendarEntry = z.infer<typeof CalendarEntrySchema>;
+
 /** A program the owner saved from Mímir. Its id is the template's (`mimir-…`). */
 export type SavedProgram = z.infer<typeof SavedProgramSchema>;
 export type ToolCall = z.infer<typeof ToolCallSchema>;
@@ -147,6 +151,8 @@ export interface AppData {
   prs: PersonalRecord[];
   /** Programs Mímir wrote with the owner (lib/programs.ts). */
   programs: SavedProgram[];
+  /** The workout calendar (lib/calendar.ts). */
+  calendar: CalendarEntry[];
   /** The conversations with Mímir. */
   mimir: MimirChats;
 }

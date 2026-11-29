@@ -15,3 +15,14 @@ export function setSettingsOpener(fn: ((section: SectionId | null) => void) | nu
 export function openSettings(section: SectionId | null = null): void {
   handler?.(section);
 }
+
+let closer: (() => void) | null = null;
+
+export function setSettingsCloser(fn: (() => void) | null): void {
+  closer = fn;
+}
+
+/** Leave Skipan for where it was opened from (Spec: dial.ENT-7). */
+export function closeSettings(): void {
+  closer?.();
+}

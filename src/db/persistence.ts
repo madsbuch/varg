@@ -10,6 +10,7 @@
  */
 import type {
   AppData,
+  CalendarEntry,
   Chat,
   ChatEntry,
   Memory,
@@ -42,6 +43,8 @@ export interface Persistence {
   replacePRs(prs: PersonalRecord[]): Promise<void>;
   saveProgram(p: SavedProgram): Promise<void>;
   deleteProgram(id: string): Promise<void>;
+  saveCalendarEntry(entry: CalendarEntry): Promise<void>;
+  deleteCalendarEntry(id: string): Promise<void>;
   saveMemory(memory: Memory): Promise<void>;
   deleteMemory(id: string): Promise<void>;
   saveChat(chat: Chat): Promise<void>;
@@ -130,6 +133,7 @@ export async function persistDiff(
   if (prev.prs !== next.prs && !samePRs(prev.prs, next.prs)) await p.replacePRs(next.prs);
   await diffById(prev.programs, next.programs, (x) => p.saveProgram(x), (id) => p.deleteProgram(id));
   // A chat first, so its rows never wait on it; a deleted chat takes its rows with it.
+  await diffById(prev.calendar, next.calendar, (x) => p.saveCalendarEntry(x), (id) => p.deleteCalendarEntry(id));
   await diffById(prev.mimir.memories, next.mimir.memories, (x) => p.saveMemory(x), (id) => p.deleteMemory(id));
   await diffById(prev.mimir.chats, next.mimir.chats, (x) => p.saveChat(x), (id) => p.deleteChat(id));
   await diffById(prev.mimir.items, next.mimir.items, (x) => p.saveChatItem(x), (id) => p.deleteChatItem(id));

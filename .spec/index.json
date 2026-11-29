@@ -35,6 +35,14 @@
         {
           "ref": "#dial.ENT-1",
           "reason": "Varg's places have Old Norse names (Den, Hunt, Saga, Mímir, Fræði), and its settings are Skipan; SKP-1 states the rest of ENT-1."
+        },
+        {
+          "ref": "#dial.ENT-4",
+          "reason": "The owner wants the settings out of the tab bar, as a gear in the top-right corner of every screen; SKP-1 states it."
+        },
+        {
+          "ref": "#dial.ENT-3",
+          "reason": "Down the side on a wide window the places stay; the settings are the gear in each screen's header there too (SKP-1)."
         }
       ]
     }

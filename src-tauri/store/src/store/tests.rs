@@ -69,20 +69,21 @@ fn fresh_database_records_the_versions_drizzle_files_map_to() {
     for (_, v) in DRIZZLE_TO_DIESEL {
         assert!(versions.iter().any(|x| x == v), "migration {v} not recorded: {versions:?}");
     }
-    assert_eq!(versions.len(), 8);
+    assert_eq!(versions.len(), 9);
 }
 
 #[test]
 fn schema_matches_migrations() {
     let store = Store::open_in_memory().expect("open");
-    let expect: [(&str, &[&str]); 12] = [
+    let expect: [(&str, &[&str]); 13] = [
         ("exercises", &["id", "name", "category", "metric", "muscles", "built_in", "guide"]),
         ("personal_records", &["id", "exercise_id", "kind", "value", "reps", "date", "session_id", "note", "manual"]),
         ("session_entries", &["id", "session_id", "exercise_id", "position", "note"]),
         ("sessions", &["id", "name", "date", "finished_at", "template_id", "note", "heart_rate"]),
         ("settings", &["key", "value"]),
         ("workout_sets", &["id", "entry_id", "session_id", "position", "weight", "reps", "seconds", "meters", "rpe", "done"]),
-        ("programs", &["id", "template", "saved_at"]),
+        ("programs", &["id", "template", "saved_at", "one_off"]),
+        ("calendar", &["id", "date", "template_id", "note", "created_at"]),
         ("mimir_items", &["id", "seq", "body", "chat_id"]),
         ("mimir_messages", &["id", "seq", "body", "chat_id"]),
         ("mimir_chats", &["id", "title", "created_at", "answering"]),
@@ -112,6 +113,7 @@ fn schema_matches_migrations() {
             mimir_messages::table.select(MessageRow::as_select()).load(c)?;
             mimir_chats::table.select(ChatRow::as_select()).load(c)?;
             mimir_memories::table.select(MemoryRow::as_select()).load(c)?;
+            calendar::table.select(CalendarRow::as_select()).load(c)?;
             blobs::table.select(BlobRow::as_select()).load(c)?;
             Ok(())
         })
@@ -177,7 +179,7 @@ fn adopts_a_current_drizzle_database() {
     let store = Store::open(&path).expect("open");
     assert_eq!(store.load().expect("load").sessions.len(), 1);
     assert_eq!(store.kv_all().expect("kv"), vec![("varg.ftp.v1".to_owned(), "250".to_owned())]);
-    store.save_program(&SavedProgram { id: "mimir-x".into(), template: template("mimir-x"), saved_at: "now".into() }).expect("new table");
+    store.save_program(&SavedProgram { id: "mimir-x".into(), template: template("mimir-x"), saved_at: "now".into(), one_off: false }).expect("new table");
 }
 
 #[test]
@@ -230,7 +232,7 @@ fn unreadable_rows_are_named_not_dropped_quietly() {
     store
         .with(|c| {
             diesel::sql_query("INSERT INTO exercises (id, name, category, metric, muscles, built_in) VALUES ('ex-bad', 'Bad', 'yoga', 'reps', '[]', 1)").execute(c)?;
-            diesel::sql_query("INSERT INTO programs VALUES ('mimir-bad', '[1,2]', 'now')").execute(c)?;
+            diesel::sql_query("INSERT INTO programs (id, template, saved_at) VALUES ('mimir-bad', '[1,2]', 'now')").execute(c)?;
             diesel::sql_query("INSERT INTO sessions (id, name, date, heart_rate) VALUES ('h', 'H', 'd', '{oops')").execute(c)?;
             diesel::sql_query("INSERT INTO session_entries VALUES ('he', 'h', 'ex-push-up', 0, NULL)").execute(c)?;
             diesel::sql_query("INSERT INTO workout_sets VALUES ('hw', 'he', 'h', 0, NULL, 5.5, NULL, NULL, NULL, 1)").execute(c)?;
@@ -356,6 +358,33 @@ fn an_exercise_mimir_created_keeps_its_guide() {
     assert!(serde_json::from_str::<crate::model::Bend>("-1").is_ok());
 }
 
+// Spec: CAL-1, CAL-4
+#[test]
+fn the_calendar_keeps_its_days_in_order_and_one_offs_are_marked() {
+    let store = Store::open_in_memory().expect("open");
+    let e = |id: &str, date: &str| CalendarEntry {
+        id: id.into(),
+        date: date.into(),
+        template_id: "tpl-murph".into(),
+        note: Some("hard day".into()),
+        created_at: "2026-11-29T08:00:00Z".into(),
+    };
+    store.save_calendar_entry(&e("b", "2026-12-02")).expect("b");
+    store.save_calendar_entry(&e("a", "2026-11-30")).expect("a");
+    assert_eq!(store.load().expect("load").calendar, vec![e("a", "2026-11-30"), e("b", "2026-12-02")]);
+    // Moved to another day, its note taken away.
+    store.save_calendar_entry(&CalendarEntry { date: "2026-12-05".into(), note: None, ..e("a", "") }).expect("move");
+    let moved = store.load().expect("load").calendar;
+    assert_eq!(moved[1].date, "2026-12-05");
+    assert_eq!(moved[1].note, None);
+    store.delete_calendar_entry("b").expect("delete");
+    assert_eq!(store.load().expect("load").calendar.len(), 1);
+
+    let one = SavedProgram { id: "mimir-tue".into(), template: template("mimir-tue"), saved_at: "now".into(), one_off: true };
+    store.save_program(&one).expect("one-off");
+    assert!(store.load().expect("load").programs.iter().any(|p| p.id == "mimir-tue" && p.one_off));
+}
+
 // Spec: MIM-9, MIM-12
 #[test]
 fn memories_are_kept_in_order_and_deleted_one_by_one() {
@@ -420,6 +449,9 @@ fn wire_fixture_decodes_and_round_trips() {
     store.replace_prs(&sent.prs).expect("prs");
     for p in &sent.programs {
         store.save_program(p).expect("program");
+    }
+    for e in &sent.calendar {
+        store.save_calendar_entry(e).expect("calendar");
     }
     for m in &sent.mimir_memories {
         store.save_memory(m).expect("memory");
@@ -487,8 +519,8 @@ fn old_shape_programs_and_cards_are_converted_once() {
     let card = format!(r#"{{"kind":"program","template":{old},"saved":true}}"#);
     store
         .with(|c| {
-            diesel::sql_query(format!("INSERT INTO programs VALUES ('mimir-old', '{old}', 'a')")).execute(c)?;
-            diesel::sql_query(format!("INSERT INTO programs VALUES ('mimir-heavy', '{logged}', 'b')")).execute(c)?;
+            diesel::sql_query(format!("INSERT INTO programs (id, template, saved_at) VALUES ('mimir-old', '{old}', 'a')")).execute(c)?;
+            diesel::sql_query(format!("INSERT INTO programs (id, template, saved_at) VALUES ('mimir-heavy', '{logged}', 'b')")).execute(c)?;
             diesel::sql_query(format!("INSERT INTO mimir_items (id, seq, body) VALUES ('i', 1, '{card}')")).execute(c)?;
             Ok(())
         })

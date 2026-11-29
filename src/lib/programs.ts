@@ -56,10 +56,10 @@ export function usableExercises(exercises: readonly Exercise[]): Exercise[] {
   return exercises.filter((e) => e.deprecated !== true && (e.builtIn || e.guide !== undefined));
 }
 
-/** Save a new program, or replace the one with the same id. */
-export function withProgram(data: AppData, template: Template, savedAt: string): AppData {
+/** Save a new program, or replace the one with the same id. A one-off lives on the calendar only. */
+export function withProgram(data: AppData, template: Template, savedAt: string, oneOff = false): AppData {
   const rest = data.programs.filter((p) => p.id !== template.id);
-  return { ...data, programs: [...rest, { id: template.id, template, savedAt }] };
+  return { ...data, programs: [...rest, oneOff ? { id: template.id, template, savedAt, oneOff: true } : { id: template.id, template, savedAt }] };
 }
 
 export function withoutProgram(data: AppData, id: string): AppData {

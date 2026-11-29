@@ -10,17 +10,14 @@ import { syncGarmin } from "./lib/garmin";
 import { scrollContentTop } from "./lib/scroll";
 import Home from "./views/Home";
 import Train from "./views/Train";
-import Library from "./views/Library";
 import Settings from "./views/Settings";
 import Mimir from "./views/Mimir";
-import { setSettingsOpener } from "./lib/nav";
+import { setSettingsCloser, setSettingsOpener } from "./lib/nav";
 import type { SectionId } from "./lib/settings-sections";
 import History, { type SagaView } from "./views/History";
 import {
-  IconBook,
   IconDumbbell,
   IconFlag,
-  IconGear,
   IconHome,
   IconScroll,
   IconWell,
@@ -32,18 +29,20 @@ export type Tab =
   | "train"
   | "history"
   | "mimir"
-  | "library"
   | "settings";
 
-const TABS: { id: Tab; label: string; Icon: typeof IconHome }[] = [
+/**
+ * The places, in the bottom bar (down the side on a wide window). The Saga
+ * holds the lore too; the settings are not a tab but the gear in every
+ * screen's header (Spec: SKP-1).
+ */
+// Spec: SKP-4
+const TABS: { id: Exclude<Tab, "settings">; label: string; Icon: typeof IconHome }[] = [
   { id: "home", label: "Den", Icon: IconHome },
   { id: "train", label: "Hunt", Icon: IconDumbbell },
-  { id: "history", label: "Saga", Icon: IconScroll },
   // Spec: MIM-1
   { id: "mimir", label: "Mímir", Icon: IconWell },
-  { id: "library", label: "Fræði", Icon: IconBook },
-  // The one entry to the settings: the last tab, Skipan (Spec: SKP-1, dial.ENT-4, dial.ENT-6).
-  { id: "settings", label: "Skipan", Icon: IconGear },
+  { id: "history", label: "Saga", Icon: IconScroll },
 ];
 
 /**
@@ -231,21 +230,32 @@ export default function App() {
     beforeRef.current = beforeSettings;
   }, [tab, beforeSettings]);
 
-  const onBack = useCallback(() => {
-    // Leaving Skipan goes back to where it was opened from (Spec: dial.ENT-7).
+  // Leaving Skipan goes back to where it was opened from (Spec: dial.ENT-7).
+  const leaveSettings = useCallback((): boolean => {
     const before = beforeRef.current;
-    if (tabRef.current === "settings" && before) {
+    if (tabRef.current !== "settings") return false;
+    setSettingsSection(null);
+    setBeforeSettings(null);
+    if (before) {
       setSagaView(before.sagaView);
       setHuntOpen(before.huntOpen);
-      setSettingsSection(null);
-      setBeforeSettings(null);
       setTab(before.tab);
-      return true;
+    } else {
+      setTab("home");
     }
+    return true;
+  }, []);
+  useEffect(() => {
+    setSettingsCloser(() => { leaveSettings(); });
+    return () => { setSettingsCloser(null); };
+  }, [leaveSettings]);
+
+  const onBack = useCallback(() => {
+    if (leaveSettings()) return true;
     if (tabRef.current === "home") return false; // nothing left — exit.
     setTab("home");
     return true;
-  }, []);
+  }, [leaveSettings]);
   // Bottom of the stack: sheets and the player mount later but must always
   // get first refusal, and React runs a child's effects before its parent's.
   useBackHandler(true, onBack, true);
@@ -305,10 +315,9 @@ export default function App() {
       <SaveFailureBanner />
 
       <main id="content" className="content">
-        {tab === "home" && <Home goto={goto} />}
+        {tab === "home" && <Home goto={goto} openWorkout={openWorkout} />}
         {tab === "train" && <Train openId={huntOpen} />}
         {tab === "mimir" && <Mimir goto={goto} openWorkout={openWorkout} />}
-        {tab === "library" && <Library />}
         {tab === "history" && <History view={sagaView} setView={setSagaView} />}
         {/* The settings are a place, where the others open, with the tab bar kept (Spec: dial.ENT-8). */}
         {tab === "settings" && <Settings section={settingsSection} open={setSettingsSection} />}
@@ -327,8 +336,7 @@ export default function App() {
               aria-current={tab === id ? "page" : undefined}
               onClick={() => {
                 setHuntOpen(null);
-                if (id === "settings") openSettings(null);
-                else go(id);
+                go(id);
               }}
             >
               <Icon />

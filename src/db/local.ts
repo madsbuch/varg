@@ -6,6 +6,7 @@
  */
 import type {
   AppData,
+  CalendarEntry,
   Chat,
   ChatEntry,
   Memory,
@@ -78,6 +79,18 @@ export class LocalStoragePersistence implements Persistence {
 
   deleteProgram(id: string): Promise<void> {
     this.cache = { ...this.cache, programs: this.cache.programs.filter((p) => p.id !== id) };
+    this.flush();
+    return Promise.resolve();
+  }
+
+  saveCalendarEntry(entry: CalendarEntry): Promise<void> {
+    this.cache = { ...this.cache, calendar: this.upsert(this.cache.calendar, entry) };
+    this.flush();
+    return Promise.resolve();
+  }
+
+  deleteCalendarEntry(id: string): Promise<void> {
+    this.cache = { ...this.cache, calendar: this.cache.calendar.filter((e) => e.id !== id) };
     this.flush();
     return Promise.resolve();
   }

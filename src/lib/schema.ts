@@ -309,7 +309,20 @@ export const TemplateSchema = z.strictObject({
 
 /* --------------------------------- Mímir ---------------------------------- */
 
-export const SavedProgramSchema = z.strictObject({ id, template: TemplateSchema, savedAt: id });
+/** A program; `oneOff` when it was made for one day and lives on the calendar only (Spec: CAL-4). */
+export const SavedProgramSchema = z.strictObject({ id, template: TemplateSchema, savedAt: id, oneOff: z.boolean().optional() });
+
+/** A local day, YYYY-MM-DD. */
+export const DaySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "a day is YYYY-MM-DD");
+
+/** A workout planned for a day (Spec: CAL-1): the program, and why it is there. */
+export const CalendarEntrySchema = z.strictObject({
+  id,
+  date: DaySchema,
+  templateId: id,
+  note: label.optional(),
+  createdAt: id,
+});
 
 export const ToolCallSchema = z.strictObject({
   id,
@@ -339,6 +352,8 @@ export const ChatItemSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("pick"), templateId: id, why: text }),
   /** An exercise Mímir created or changed (Spec: MIM-7). */
   z.strictObject({ kind: z.literal("exercise"), exerciseId: id }),
+  /** Days Mímir put on the calendar (Spec: CAL-2). */
+  z.strictObject({ kind: z.literal("calendar"), entryIds: z.array(id).min(1) }),
   /** A memory Mímir saved or forgot (Spec: MIM-11). */
   z.strictObject({ kind: z.literal("memory"), memoryId: id, text, forgot: z.boolean() }),
   /** Something Mímir read, as a label (Spec: counsel.CHT-4). */
@@ -379,6 +394,7 @@ export const SnapshotSchema = z.strictObject({
   sessions: z.array(z.unknown()),
   prs: z.array(z.unknown()),
   programs: z.array(z.unknown()),
+  calendar: z.array(z.unknown()),
   mimirChats: z.array(z.unknown()),
   mimirMemories: z.array(z.unknown()),
   mimirItems: z.array(z.unknown()),

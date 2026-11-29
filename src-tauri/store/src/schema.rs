@@ -77,6 +77,17 @@ diesel::table! {
         id -> Text,
         template -> Text,
         saved_at -> Text,
+        one_off -> Bool,
+    }
+}
+
+diesel::table! {
+    calendar (id) {
+        id -> Text,
+        date -> Text,
+        template_id -> Text,
+        note -> Nullable<Text>,
+        created_at -> Text,
     }
 }
 
@@ -141,5 +152,6 @@ diesel::allow_tables_to_appear_in_same_query!(
     mimir_messages,
     mimir_chats,
     mimir_memories,
+    calendar,
     blobs,
 );

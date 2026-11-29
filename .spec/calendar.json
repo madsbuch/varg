@@ -1,0 +1,61 @@
+{
+  "$schema": "https://raw.githubusercontent.com/madsbuch/better-github/main/schema/spec.schema.json",
+  "title": "Calendar",
+  "summary": "Workouts planned for days: Mímir plans, the owner adjusts, the Den shows what is next.",
+  "order": 5,
+  "description": "The owner plans training a week at a time with Mímir. The plan lives on a calendar of local days, and the Den opens on it: today, then the days ahead.",
+  "stories": [
+    {
+      "id": "CAL-US-1",
+      "as": "someone who plans the week with the trainer",
+      "want": "the plan on a calendar I open the app to",
+      "soThat": "each day I see what to do and start it",
+      "requirements": ["#CAL-1", "#CAL-2", "#CAL-5"]
+    },
+    {
+      "id": "CAL-US-2",
+      "as": "someone whose week does not go to plan",
+      "want": "to move or drop a day's workout myself",
+      "soThat": "the plan follows my week without a chat about it",
+      "requirements": ["#CAL-3"]
+    }
+  ],
+  "requirements": [
+    {
+      "id": "CAL-1",
+      "text": "The app keeps a workout calendar: workouts planned for local days, each naming a program and an optional short note."
+    },
+    {
+      "id": "CAL-2",
+      "text": "Mímir reads the calendar and puts programs on days when the owner asked for a plan or agreed to one, all of a plan or none of it; each plan shows in the chat as a card of its days.",
+      "related": ["#counsel.ACT-3", "#counsel.ACT-5"]
+    },
+    {
+      "id": "CAL-3",
+      "text": "From the Den, the owner can move a planned workout to another day, take it off the calendar, and put a program from the Hunt on a day.",
+      "related": ["#counsel.ACT-2"]
+    },
+    {
+      "id": "CAL-4",
+      "text": "A program Mímir makes for one day lives on the calendar only, never in the Hunt's library; taken off the calendar before a session was logged with it, it goes with it.",
+      "related": ["#MIM-5", "#MIM-6"]
+    },
+    {
+      "id": "CAL-5",
+      "text": "The Den shows today, with its planned workouts to start, and the `calendar.days-ahead` days after it."
+    },
+    {
+      "id": "CAL-6",
+      "text": "A planned workout shows as done once a session of its program was finished on its day."
+    }
+  ],
+  "values": [
+    {
+      "id": "calendar.days-ahead",
+      "type": "number",
+      "value": 6,
+      "unit": "days",
+      "description": "How many days after today the Den shows."
+    }
+  ]
+}

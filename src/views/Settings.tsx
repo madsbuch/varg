@@ -9,6 +9,7 @@ import {
   type EnsureStatus,
 } from "../lib/music";
 import { DefaultMusicSetting, PageHead } from "./Music";
+import { SettingsGear } from "../components/ScreenHeader";
 import { kieCredits } from "../lib/kie";
 import { SECTIONS, WIDE_SETTINGS, type SectionId } from "../lib/settings-sections";
 import { useBackHandler } from "../lib/back";
@@ -90,8 +91,13 @@ export default function Settings({ section, open }: { section: SectionId | null;
   if (wide) {
     return (
       <div className="screen settings-screen settings-wide">
-        <div className="eyebrow">Skipan · Old Norse for order</div>
-        <h2 className="screen-title">Settings</h2>
+        <header className="screen-header">
+          <div className="screen-header-text">
+            <div className="eyebrow">Skipan · Old Norse for order</div>
+            <h2 className="screen-title">Settings</h2>
+          </div>
+          <SettingsGear current />
+        </header>
         <div className="settings-split">
           {list}
           <section aria-label={current?.name}>
@@ -105,8 +111,13 @@ export default function Settings({ section, open }: { section: SectionId | null;
   if (shown === null || current === undefined) {
     return (
       <div className="screen settings-screen">
-        <div className="eyebrow">Skipan · Old Norse for order</div>
-        <h2 className="screen-title">Settings</h2>
+        <header className="screen-header">
+          <div className="screen-header-text">
+            <div className="eyebrow">Skipan · Old Norse for order</div>
+            <h2 className="screen-title">Settings</h2>
+          </div>
+          <SettingsGear current />
+        </header>
         {list}
       </div>
     );

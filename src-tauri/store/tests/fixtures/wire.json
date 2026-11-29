@@ -1018,7 +1018,8 @@
           "theme": "Eighteen minutes of short brutal intervals, wolf-pack pace, never a full breath"
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-varg-30",
@@ -1054,7 +1055,8 @@
           "theme": "Thirty minutes of long grinding intervals, wolf-pack pace held past the burn"
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-varg-yoga-10",
@@ -1153,7 +1155,8 @@
           "theme": "Ten quiet minutes on the mat, breath, balance and a slow reset"
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-varg-yoga-20",
@@ -1288,7 +1291,8 @@
           "theme": "Twenty unhurried minutes of strength, balance and release, breathe and settle"
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-ride-free",
@@ -1311,7 +1315,8 @@
           "theme": "An easy open-ended ride with no plan, just turning the pedals"
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-ride-z2-40",
@@ -1346,7 +1351,8 @@
           "theme": "Forty easy, even minutes, a long steady engine-building ride"
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-ride-200-kcal",
@@ -1382,7 +1388,8 @@
           "theme": "A flat-out calorie race, no pacing after halfway"
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-ride-sweet-spot",
@@ -1476,7 +1483,8 @@
           "theme": "Long controlled efforts just under the red line"
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-ride-vo2-5x3",
@@ -1618,7 +1626,8 @@
           "theme": "Three minutes at a time, deep in the red"
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-ride-tabata",
@@ -1820,7 +1829,8 @@
           "theme": "Eight sprints, nothing held back"
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-ride-sit-stand-accelerate",
@@ -2242,7 +2252,8 @@
           "set": "techno"
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-ride-kcal-ladder",
@@ -2318,7 +2329,8 @@
           "theme": "Climb the ladder, every rung longer than the last"
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-fran",
@@ -2376,7 +2388,8 @@
           }
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-fran-scaled",
@@ -2434,7 +2447,8 @@
           }
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-helen",
@@ -2507,7 +2521,8 @@
           }
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-helen-scaled",
@@ -2580,7 +2595,8 @@
           }
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-jackie",
@@ -2623,7 +2639,8 @@
           }
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-jackie-scaled",
@@ -2666,7 +2683,8 @@
           }
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-karen",
@@ -2699,7 +2717,8 @@
           }
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-kelly",
@@ -2803,7 +2822,8 @@
           }
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-annie",
@@ -2876,7 +2896,8 @@
           "theme": "Quick feet, hard core, a ladder down to the finish"
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-annie-scaled",
@@ -2949,7 +2970,8 @@
           "theme": "Light on the feet, skip, crunch, repeat"
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-half-murph-scaled",
@@ -2997,7 +3019,8 @@
           "theme": "Half the hero, all the honour, earn the full one"
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-pullup-path-1",
@@ -3025,7 +3048,8 @@
           "theme": "Patient strength, one more second on the bar each week"
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-pullup-path-2",
@@ -3053,7 +3077,8 @@
           "theme": "Closing in on the first pull-up, grind and believe"
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-rasteplads",
@@ -3084,7 +3109,8 @@
           "theme": "Four and a half minutes at a roadside stop, no pauses, shake the highway out of the legs and get back on the road"
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-dk-grund",
@@ -3113,7 +3139,8 @@
           "theme": "Danish soldier basic training, disciplined, no-nonsense grind"
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-dk-march",
@@ -3142,7 +3169,8 @@
           }
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-dk-kredsloeb",
@@ -3169,7 +3197,8 @@
           "theme": "Circuit intervals, heart pounding, quick transitions"
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-murph",
@@ -3225,7 +3254,8 @@
           }
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-acft",
@@ -3262,7 +3292,8 @@
           }
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-usmc-pft",
@@ -3288,7 +3319,8 @@
           "theme": "Max effort test day, no slack, all out"
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-navy-prt",
@@ -3314,7 +3346,8 @@
           "theme": "Disciplined readiness, steady grind to the finish"
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-cindy",
@@ -3342,7 +3375,8 @@
           "theme": "Twenty minutes of relentless rounds, keep moving"
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-full-body-emom-20",
@@ -3434,7 +3468,8 @@
           "theme": "Every minute on the minute, attack the work, steal the rest, three rounds"
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-kettlebell-emom-20",
@@ -3532,7 +3567,8 @@
           }
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-ruck-standard",
@@ -3565,7 +3601,8 @@
           }
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-dt",
@@ -3668,7 +3705,8 @@
           }
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-varg-mobility-5",
@@ -3700,7 +3738,8 @@
           "energy": 1
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-varg-mobility-20",
@@ -3734,7 +3773,8 @@
           "energy": 1
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
     },
     {
       "id": "tpl-chad",
@@ -3771,7 +3811,116 @@
           }
         }
       },
-      "savedAt": "2026-11-17"
+      "savedAt": "2026-11-17",
+      "oneOff": false
+    },
+    {
+      "id": "mimir-tue",
+      "template": {
+        "id": "mimir-tue",
+        "name": "Full Body EMOM - 20 Minutes",
+        "branch": "CrossFit",
+        "description": "Two minutes of warm-up, then 18 minutes on the minute: a new exercise at the top of every minute, whatever is left of the minute is rest. Six stations, three rounds, the reps climbing each round. A jump rope, and a resistance band or loaded backpack for the rows.",
+        "level": "intermediate",
+        "plan": {
+          "kind": "emom",
+          "minute": 60,
+          "rounds": 3,
+          "stations": [
+            {
+              "exerciseId": "ex-burpee",
+              "reps": [
+                8,
+                10,
+                12
+              ],
+              "focus": "Cardio, explosiveness"
+            },
+            {
+              "exerciseId": "ex-reverse-lunge",
+              "reps": [
+                16,
+                16,
+                16
+              ],
+              "perSide": "leg",
+              "focus": "Legs, glutes, balance"
+            },
+            {
+              "exerciseId": "ex-push-up",
+              "reps": [
+                10,
+                12,
+                15
+              ],
+              "focus": "Chest, shoulders, triceps"
+            },
+            {
+              "exerciseId": "ex-single-under",
+              "reps": [
+                50,
+                60,
+                70
+              ],
+              "focus": "Cardio, footwork"
+            },
+            {
+              "exerciseId": "ex-band-backpack-row",
+              "reps": [
+                12,
+                14,
+                15
+              ],
+              "focus": "Back, biceps"
+            },
+            {
+              "exerciseId": "ex-dead-bug",
+              "reps": [
+                10,
+                13,
+                16
+              ],
+              "focus": "Core, stability"
+            }
+          ],
+          "warmup": [
+            {
+              "exerciseId": "ex-run-in-place",
+              "seconds": 40
+            },
+            {
+              "exerciseId": "ex-arm-circles",
+              "seconds": 40
+            },
+            {
+              "exerciseId": "ex-air-squat",
+              "seconds": 40
+            }
+          ]
+        },
+        "music": {
+          "bpm": 150,
+          "style": "driving hard electronic, heavy kick, gritty synth bass, no vocals",
+          "theme": "Every minute on the minute, attack the work, steal the rest, three rounds"
+        }
+      },
+      "savedAt": "2026-11-29",
+      "oneOff": true
+    }
+  ],
+  "calendar": [
+    {
+      "id": "cal-1",
+      "date": "2026-11-30",
+      "templateId": "tpl-ride-z2-40",
+      "note": "Aerobic base flush",
+      "createdAt": "2026-11-29T08:00:00.000Z"
+    },
+    {
+      "id": "cal-2",
+      "date": "2026-12-01",
+      "templateId": "mimir-tue",
+      "createdAt": "2026-11-29T08:00:00.000Z"
     }
   ],
   "mimirChats": [

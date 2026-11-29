@@ -11,8 +11,10 @@ the work. The angular wolf-head mark, carved Norse styling and a day and night t
 identity throughout: home is the **Den**, training is the **Hunt**, and the
 rest of the tab bar speaks Old Norse: **Saga** (history: every finished
 session, tap one for its sets and records, with **Afrek**, the personal
-records, as its second half), **Mímir** (the trainer), **Fræði** (the
-exercise manual and the music library) and **Skipan** (settings).
+records, as its second half), **Mímir** (the trainer). The
+**Saga** also holds the lore (the exercise manual and the music library).
+The **Den** is the calendar: today, and the days ahead, planned with
+Mímir. **Skipan** (settings) is the gear at the top right of every screen.
 
 Built with **Tauri 2 · Bun · TypeScript · React**, targeting **Android**.
 

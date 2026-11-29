@@ -2150,13 +2150,6 @@ textarea {
     font-size: 11px;
   }
 
-  /* Down the side, the settings sit at the bottom (Spec: dial.ENT-3). */
-  .tabbar .inner {
-    flex: 1;
-  }
-  .tabbar .tab:last-child {
-    margin-top: auto;
-  }
 
   .stat {
     padding: 22px 14px;
@@ -2230,6 +2223,184 @@ textarea {
     margin-top: 0;
   }
 }
+
+/* --- A tab's header: its name, and the settings gear on the right
+   (components/ScreenHeader.tsx; Spec: SKP-1) --- */
+.screen-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.screen-header-text {
+  flex: 1;
+  min-width: 0;
+}
+.screen-header-text .screen-title {
+  margin: 0;
+}
+.gear-entry {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+}
+.gear-entry svg { width: 20px; height: 20px; }
+.gear-entry.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+/* --- The Den: the workout calendar (views/Home.tsx) --- */
+.den-brand {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.den-brand .mark { width: 40px; height: 40px; flex: 0 0 auto; color: var(--accent); }
+.den-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: -4px 0 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.den-stats strong { color: var(--text); }
+.den-stats .link { font-size: 13px; }
+.den-dot { color: var(--faint); }
+.den-flame { width: 14px; height: 14px; vertical-align: -2px; color: var(--accent); }
+.den-today {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--gold-line);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+.den-today-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+}
+.den-today-row.done { opacity: 0.7; }
+.den-today-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+.den-today-name { font-size: 17px; font-weight: 700; }
+.den-today-note { font-size: 13px; color: var(--accent); font-weight: 600; }
+.den-today-scheme { font-size: 12px; color: var(--muted); }
+.den-start { width: auto; flex: 0 0 auto; padding-left: 18px; padding-right: 18px; }
+.den-done { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; color: var(--accent); }
+.den-done svg { width: 16px; height: 16px; }
+.den-add-today {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+}
+.den-add-today svg { width: 16px; height: 16px; }
+.den-today-empty { padding: 6px 4px; }
+.den-today-empty-title { font-size: 17px; font-weight: 700; margin-bottom: 10px; }
+.den-today-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.den-today-actions .btn { width: auto; }
+.den-days {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  overflow: hidden;
+}
+.den-day {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 10px 10px 12px;
+}
+.den-day + .den-day { border-top: 1px solid var(--line); }
+.den-day-label {
+  flex: 0 0 82px;
+  display: flex;
+  flex-direction: column;
+  padding-top: 2px;
+}
+.den-day-name { font-weight: 700; font-size: 14px; }
+.den-day-date { font-size: 12px; color: var(--muted); }
+.den-day-entries {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 2px;
+}
+.den-rest { color: var(--faint); font-size: 14px; padding-top: 6px; }
+.den-entry,
+.den-pick-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+.den-entry-name { font-size: 14px; font-weight: 600; }
+.den-entry-sub { font-size: 12px; color: var(--muted); }
+.den-day-add {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: none;
+  color: var(--muted);
+}
+.den-day-add svg { width: 16px; height: 16px; }
+.den-move { display: flex; flex-wrap: wrap; gap: 6px; }
+.den-remove { display: block; margin-top: 18px; }
+.den-pick { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; max-height: 55vh; overflow-y: auto; }
 
 /* --- Mímir, the trainer (views/Mimir.tsx): a chat that fills the screen,
    its composer pinned above the tab bar --- */
@@ -2544,6 +2715,19 @@ html[data-keyboard="open"] .mimir-starters { margin-top: 0; }
 .mimir-send svg { width: 20px; height: 20px; stroke-width: 2.5; }
 .mimir-send:disabled { opacity: 0.35; }
 
+/* Days Mímir planned */
+.mimir-plan-head { font-weight: 700; font-size: 14px; margin-bottom: 6px; }
+.mimir-plan-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.mimir-plan-day { flex: 0 0 92px; font-weight: 600; color: var(--muted); font-size: 13px; }
+.mimir-plan-what { flex: 1; min-width: 0; }
+
 /* The list of chats */
 .mimir-chats {
   flex: 1;
@@ -2636,3 +2820,5 @@ html[data-keyboard="open"] .mimir-starters { margin-top: 0; }
 .md-table { overflow-x: auto; margin: 0 0 8px; }
 .md table { border-collapse: collapse; font-size: 13px; }
 .md th, .md td { border: 1px solid var(--line); padding: 3px 6px; text-align: left; }
+
+.danger-link { color: var(--danger); }

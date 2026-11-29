@@ -7,10 +7,19 @@
   "requirements": [
     {
       "id": "MIM-1",
-      "text": "Mímir's chat is a tab of its own in the bottom bar, not a panel beside other screens.",
+      "text": "Mímir's chat is a tab of its own, not a panel beside other screens.",
       "related": [
         "counsel"
-      ]
+      ],
+      "history": [
+        {
+          "version": 1,
+          "text": "Mímir's chat is a tab of its own in the bottom bar, not a panel beside other screens.",
+          "reason": "The tab bar holds four places now, Mímir among them; where in the bar is not the point.",
+          "date": "2026-11-29"
+        }
+      ],
+      "version": 2
     },
     {
       "id": "MIM-2",

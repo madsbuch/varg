@@ -14,7 +14,7 @@ use serde::Deserialize;
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use tauri::{Manager, Runtime, State};
-use varg_store::model::{BlobInfo, Chat, ChatEntry, Memory, ChatItem, ChatMessage, Exercise, PersonalRecord, SavedProgram, Session, Snapshot};
+use varg_store::model::{BlobInfo, CalendarEntry, Chat, ChatEntry, Memory, ChatItem, ChatMessage, Exercise, PersonalRecord, SavedProgram, Session, Snapshot};
 use varg_store::Store;
 
 /// The file the old SQL plugin used (`sqlite:varg.db` under the app config
@@ -39,6 +39,8 @@ pub fn commands<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send +
         store_save_program,
         store_delete_program,
         store_save_chat,
+        store_save_calendar_entry,
+        store_delete_calendar_entry,
         store_save_memory,
         store_delete_memory,
         store_delete_chat,
@@ -119,6 +121,16 @@ pub fn store_save_program(state: State<'_, Storage>, program: SavedProgram) -> R
 #[tauri::command]
 pub fn store_delete_program(state: State<'_, Storage>, id: String) -> Res<()> {
     store(&state)?.delete_program(&id).map_err(err)
+}
+
+#[tauri::command]
+pub fn store_save_calendar_entry(state: State<'_, Storage>, entry: CalendarEntry) -> Res<()> {
+    store(&state)?.save_calendar_entry(&entry).map_err(err)
+}
+
+#[tauri::command]
+pub fn store_delete_calendar_entry(state: State<'_, Storage>, id: String) -> Res<()> {
+    store(&state)?.delete_calendar_entry(&id).map_err(err)
 }
 
 #[tauri::command]

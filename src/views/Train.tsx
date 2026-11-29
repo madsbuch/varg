@@ -18,6 +18,8 @@ import {
   upsertSession,
 } from "../lib/store";
 import { templatesWith, usableExercises, withoutProgram } from "../lib/programs";
+import { libraryPrograms } from "../lib/calendar";
+import { ScreenHeader } from "../components/ScreenHeader";
 import { templateProblems } from "../lib/template-check";
 import { bestPRFor } from "../lib/prs";
 import { musicProfileFor } from "../lib/music";
@@ -149,7 +151,8 @@ function StartScreen({ openId }: { openId: string | null }) {
   // Mímir's saved programs sit beside the built-ins and run the same way.
   const programs = data.programs;
   const templates = useMemo(
-    () => templatesWith(programs).sort((a, b) => a.name.localeCompare(b.name, "da", { numeric: true })),
+    // One-offs live on their day, never in the library (Spec: CAL-4).
+    () => templatesWith(libraryPrograms(programs)).sort((a, b) => a.name.localeCompare(b.name, "da", { numeric: true })),
     [programs],
   );
   const [favorites, setFavorites] = useState(loadFavorites);
@@ -283,8 +286,7 @@ function StartScreen({ openId }: { openId: string | null }) {
 
   return (
     <div className="screen">
-      <div className="eyebrow">Hunt</div>
-      <h2 className="screen-title">Workout library</h2>
+      <ScreenHeader eyebrow="Hunt" title="Workout library" />
 
       <input
         className="hunt-search"

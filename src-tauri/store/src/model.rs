@@ -443,6 +443,22 @@ pub struct SavedProgram {
     pub id: String,
     pub template: Template,
     pub saved_at: String,
+    /// Made for one day: on the calendar only, never in the Hunt's library.
+    #[serde(default)]
+    pub one_off: bool,
+}
+
+/// A workout planned for a day (CalendarEntrySchema). `date` is the local
+/// day, YYYY-MM-DD.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CalendarEntry {
+    pub id: String,
+    pub date: String,
+    pub template_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+    pub created_at: String,
 }
 
 /* --------------------------------- Mímir ---------------------------------- */
@@ -517,6 +533,10 @@ pub enum ChatItem {
     Exercise {
         exercise_id: String,
     },
+    /// Days Mímir put on the calendar (Spec: CAL-2).
+    Calendar {
+        entry_ids: Vec<String>,
+    },
     /// A memory Mímir saved or forgot (Spec: MIM-11).
     Memory {
         memory_id: String,
@@ -580,6 +600,7 @@ pub struct Snapshot {
     pub programs: Vec<SavedProgram>,
     pub mimir_chats: Vec<Chat>,
     pub mimir_memories: Vec<Memory>,
+    pub calendar: Vec<CalendarEntry>,
     pub mimir_items: Vec<ChatEntry<ChatItem>>,
     pub mimir_messages: Vec<ChatEntry<ChatMessage>>,
     /// Rows the store could not read, each with why. The rest still loads;

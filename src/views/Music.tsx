@@ -1,5 +1,5 @@
 /**
- * The music library, in Fræði: proper screens, not sheets.
+ * The music library, in the Saga's Lore: proper screens, not sheets.
  *
  *   Music ── the sets, the workouts' own tracks, and the composer's state
  *   │        and log
@@ -174,7 +174,7 @@ function MusicHome({ push, pop }: { push: (r: MusicRoute) => void; pop: () => vo
 
   return (
     <div className="screen settings-screen">
-      <PageHead eyebrow="Fræði" title="Music library" onBack={pop} />
+      <PageHead eyebrow="Saga · Lore" title="Music library" onBack={pop} />
 
       <div className="section-label" style={{ marginTop: 0 }}>Song sets</div>
       {SETS.map((set) => {

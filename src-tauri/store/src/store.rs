@@ -12,11 +12,11 @@ use serde_json::Value;
 use crate::legacy::{read_chat_item, read_template};
 
 use crate::model::{
-    enum_from_text, enum_text, BlobInfo, Chat, ChatEntry, Guide, Memory, ChatItem, ChatMessage, Exercise, HeartRate, PersonalRecord, SavedProgram, Session,
+    enum_from_text, enum_text, BlobInfo, CalendarEntry, Chat, ChatEntry, Guide, Memory, ChatItem, ChatMessage, Exercise, HeartRate, PersonalRecord, SavedProgram, Session,
     SessionEntry, Snapshot, WorkoutSet,
 };
 use crate::schema::{
-    blobs, exercises, mimir_chats, mimir_items, mimir_memories, mimir_messages, personal_records, programs, session_entries, sessions, settings,
+    blobs, calendar, exercises, mimir_chats, mimir_items, mimir_memories, mimir_messages, personal_records, programs, session_entries, sessions, settings,
     workout_sets,
 };
 
@@ -138,6 +138,17 @@ struct ProgramRow {
     id: String,
     template: String,
     saved_at: String,
+    one_off: bool,
+}
+
+#[derive(Queryable, Selectable, Insertable, AsChangeset)]
+#[diesel(table_name = calendar, check_for_backend(diesel::sqlite::Sqlite), treat_none_as_null = true)]
+struct CalendarRow {
+    id: String,
+    date: String,
+    template_id: String,
+    note: Option<String>,
+    created_at: String,
 }
 
 #[derive(Queryable, Selectable, Insertable, AsChangeset)]
@@ -395,7 +406,7 @@ impl Store {
                             let text = serde_json::to_string(&template)?;
                             diesel::update(programs::table.find(&row.id)).set(programs::template.eq(text)).execute(c)?;
                         }
-                        snap.programs.push(SavedProgram { id: row.id, template, saved_at: row.saved_at });
+                        snap.programs.push(SavedProgram { id: row.id, template, saved_at: row.saved_at, one_off: row.one_off });
                     }
                     Err(p) => snap.problems.push(p),
                 }
@@ -403,6 +414,9 @@ impl Store {
 
             for row in mimir_chats::table.select(ChatRow::as_select()).order((mimir_chats::created_at, mimir_chats::id)).load(c)? {
                 snap.mimir_chats.push(Chat { id: row.id, title: row.title, created_at: row.created_at, answering: row.answering });
+            }
+            for row in calendar::table.select(CalendarRow::as_select()).order((calendar::date, calendar::created_at, calendar::id)).load(c)? {
+                snap.calendar.push(CalendarEntry { id: row.id, date: row.date, template_id: row.template_id, note: row.note, created_at: row.created_at });
             }
             for row in mimir_memories::table.select(MemoryRow::as_select()).order((mimir_memories::created_at, mimir_memories::id)).load(c)? {
                 snap.mimir_memories.push(Memory { id: row.id, text: row.text, created_at: row.created_at });
@@ -583,6 +597,7 @@ impl Store {
             id: p.id.clone(),
             template: serde_json::to_string(&p.template)?,
             saved_at: p.saved_at.clone(),
+            one_off: p.one_off,
         };
         self.with(|c| {
             diesel::insert_into(programs::table)
@@ -624,6 +639,26 @@ impl Store {
                 diesel::delete(mimir_chats::table.find(id)).execute(c)?;
                 Ok(())
             })
+        })
+    }
+
+    pub fn save_calendar_entry(&self, e: &CalendarEntry) -> Result<()> {
+        let row = CalendarRow { id: e.id.clone(), date: e.date.clone(), template_id: e.template_id.clone(), note: e.note.clone(), created_at: e.created_at.clone() };
+        self.with(|c| {
+            diesel::insert_into(calendar::table)
+                .values(&row)
+                .on_conflict(calendar::id)
+                .do_update()
+                .set(&row)
+                .execute(c)?;
+            Ok(())
+        })
+    }
+
+    pub fn delete_calendar_entry(&self, id: &str) -> Result<()> {
+        self.with(|c| {
+            diesel::delete(calendar::table.find(id)).execute(c)?;
+            Ok(())
         })
     }
 
