@@ -41,6 +41,14 @@ const STARTERS = [
   "Where am I stalling?",
 ];
 
+/**
+ * Keep the focus in the composer when its button is pressed. Taking it
+ * away closed the keyboard on the press; the layout jumped as it went (the
+ * tab bar came back), and the tap missed the button: the first Send only
+ * closed the keyboard. Now the keyboard stays up and the first tap sends.
+ */
+const keepFocus = (e: { preventDefault: () => void }) => { e.preventDefault(); };
+
 /** What the screen shows: the list of chats, or one chat (null: a new one, made on its first message). */
 type View = { kind: "list"; back: string | null } | { kind: "chat"; id: string | null };
 
@@ -265,11 +273,11 @@ export default function Mimir({ goto, openWorkout }: { goto: (t: Tab, view?: Sag
               />
               {/* While Mímir answers here, Send is Stop (Spec: counsel.AGT-2). */}
               {busyHere ? (
-                <button type="button" className="mimir-send stop" aria-label="Stop" onClick={stop}>
+                <button type="button" className="mimir-send stop" aria-label="Stop" onMouseDown={keepFocus} onClick={stop}>
                   <IconStop />
                 </button>
               ) : (
-                <button className="mimir-send" aria-label="Send" disabled={missing !== null || turn.busy !== null || !draft.trim()}>
+                <button className="mimir-send" aria-label="Send" onMouseDown={keepFocus} disabled={missing !== null || turn.busy !== null || !draft.trim()}>
                   <IconSend />
                 </button>
               )}
