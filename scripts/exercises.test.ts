@@ -9,6 +9,7 @@ import { EX, seedExercises } from "../src/lib/seed";
 import { freshData } from "../src/lib/store";
 import { checkedExercise, chatItems, EXAMPLE_MOTION, newChat, runTurn, type TurnContext } from "../src/lib/mimir";
 import { motionProblems } from "../src/lib/motion-check";
+import { checkMotion } from "../src/lib/motion-checker";
 import { libraryFor } from "../src/lib/library";
 import { setLoadedExercises, setLoadedPrograms, usableExercises } from "../src/lib/programs";
 import { allVoiceLines } from "../src/lib/voice-clips";
@@ -84,6 +85,33 @@ describe("the animation rules", () => {
   });
 });
 
+// Spec: MIM-8
+describe("the animation check runs off the UI thread", () => {
+  test("the worker answers what motionProblems answers", async () => {
+    expect(await checkMotion(SKIERG)).toEqual([]);
+    const seam: MotionData = { ...SKIERG, keys: SKIERG.keys.map((k, i) => (i === 3 ? { ...k, hip: [45, 55] } : k)) };
+    expect(await checkMotion(seam)).toEqual(motionProblems(seam));
+  });
+
+  test("while a long animation is checked, the main thread keeps its turns", async () => {
+    const long: MotionData = { ...SKIERG, dur: 12 };
+    let gap = 0;
+    let last = performance.now();
+    const tick = setInterval(() => {
+      const now = performance.now();
+      gap = Math.max(gap, now - last);
+      last = now;
+    }, 5);
+    const started = performance.now();
+    await checkMotion(long);
+    const took = performance.now() - started;
+    clearInterval(tick);
+    // The check itself takes a good while; no timer turn waited anywhere near it.
+    expect(took).toBeGreaterThan(50);
+    expect(gap).toBeLessThan(took / 2);
+  });
+});
+
 /* --------------------------- A fake OpenRouter ----------------------------- */
 
 interface Reply { say?: string; calls?: { name: string; args: unknown }[] }
@@ -144,16 +172,16 @@ describe("exercises Mímir creates", () => {
     expect(chatItems(h.data(), "c1").some((r) => r.body.kind === "exercise" && r.body.exerciseId === created.id)).toBe(true);
   });
 
-  test("never replace an app's own exercise or change a metric, and never take a name twice", () => {
+  test("never replace an app's own exercise or change a metric, and never take a name twice", async () => {
     const data = freshData(null);
-    const builtIn = checkedExercise(data, skiErg, EX.pushUp);
+    const builtIn = await checkedExercise(data, skiErg, EX.pushUp);
     expect("problems" in builtIn ? builtIn.problems.join() : "").toContain("not one you created");
-    const twice = checkedExercise(data, { ...skiErg, name: "Push-up" });
+    const twice = await checkedExercise(data, { ...skiErg, name: "Push-up" });
     expect("problems" in twice ? twice.problems.join() : "").toContain("is taken");
-    const made = checkedExercise(data, skiErg);
+    const made = await checkedExercise(data, skiErg);
     if ("problems" in made) throw new Error(made.problems.join());
     const withIt = { ...data, exercises: [...data.exercises, made.exercise] };
-    const metric = checkedExercise(withIt, { ...skiErg, metric: "reps" }, made.exercise.id);
+    const metric = await checkedExercise(withIt, { ...skiErg, metric: "reps" }, made.exercise.id);
     expect("problems" in metric ? metric.problems.join() : "").toContain("logged as time");
   });
 
@@ -210,9 +238,9 @@ describe("editing programs", () => {
 
 describe("spoken cues", () => {
   // Spec: MIM-15
-  test("a program with an exercise Mímir created is voiced like any other, in the workout voice", () => {
+  test("a program with an exercise Mímir created is voiced like any other, in the workout voice", async () => {
     const data = freshData(null);
-    const made = checkedExercise(data, skiErg);
+    const made = await checkedExercise(data, skiErg);
     if ("problems" in made) throw new Error(made.problems.join());
     const ski = made.exercise;
     const program = {

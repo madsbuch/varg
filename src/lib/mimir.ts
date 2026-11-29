@@ -24,7 +24,7 @@
  * as it goes, so stopping it, or the phone ending it, keeps what was done.
  */
 import type { AppData, Chat, ChatEntry, ChatItem, ChatMessage, Exercise, Guide, Memory, MotionData, MusicProfile, Template } from "../types";
-import { motionProblems } from "./motion-check";
+import { checkMotion } from "./motion-checker";
 import type { MimirSettings, ToolSpec } from "./openrouter";
 import { complete } from "./openrouter";
 import { PROGRAM_PREFIX, templatesWith, usableExercises as usable, withProgram } from "./programs";
@@ -250,7 +250,12 @@ function newExerciseId(name: string): string {
  * logged in that metric. A built-in is corrected by a new exercise.
  */
 // Spec: MIM-7, MIM-8
-export function checkedExercise(data: AppData, raw: unknown, replaces?: string): { exercise: Exercise } | { problems: string[] } {
+export async function checkedExercise(
+  data: AppData,
+  raw: unknown,
+  replaces?: string,
+  check: (motion: MotionData) => Promise<string[]> = checkMotion,
+): Promise<{ exercise: Exercise } | { problems: string[] }> {
   const read = parseAs(ExerciseInputSchema, raw, "exercise");
   if (!read.ok) return { problems: read.problems };
   const x = read.value;
@@ -262,7 +267,8 @@ export function checkedExercise(data: AppData, raw: unknown, replaces?: string):
   }
   const taken = data.exercises.find((e) => e.id !== replaces && e.deprecated !== true && e.name.trim().toLowerCase() === x.name.trim().toLowerCase());
   if (taken) return { problems: [`name: "${x.name}" is taken by ${taken.id}; use it, or pick another name`] };
-  const problems = motionProblems(x.motion).map((m) => `exercise.${m}`);
+  // In the animation check's worker: on the UI thread it froze the app.
+  const problems = (await check(x.motion)).map((m) => `exercise.${m}`);
   if (x.side !== undefined && x.metric !== "time") problems.push("side: only a held pose (metric time) is one-sided");
   if (problems.length > 0) return { problems };
   const guide: Guide = { cues: x.cues, gear: x.gear, motion: x.motion, ...(x.side !== undefined ? { side: x.side } : {}) };
@@ -717,7 +723,23 @@ function queryLabel(name: string, json: string): string | null {
 }
 
 /** Run one tool on its arguments' JSON, parsed by the tool's own schema first. */
-function runTool(ctx: TurnContext, name: string, json: string, emit: (item: ChatItem) => void): string {
+async function runTool(ctx: TurnContext, name: string, json: string, emit: (item: ChatItem) => void): Promise<string> {
+  // Spec: MIM-7, MIM-8
+  if (name === "create_exercise") {
+    const args = parseJsonAs(ExerciseArgs, json, "arguments");
+    if (!args.ok) return JSON.stringify({ ok: false, problems: args.problems });
+    const checked = await checkedExercise(ctx.read(), args.value.exercise, args.value.replaces);
+    if ("problems" in checked) return JSON.stringify({ ok: false, saved: false, problems: checked.problems });
+    const ex = checked.exercise;
+    ctx.update((d) => upsertExercise(d, ex));
+    emit({ kind: "exercise", exerciseId: ex.id });
+    return JSON.stringify({ ok: true, saved: true, id: ex.id });
+  }
+  return runReadOrAction(ctx, name, json, emit);
+}
+
+/** The tools that need no worker: reads and quick actions. */
+function runReadOrAction(ctx: TurnContext, name: string, json: string, emit: (item: ChatItem) => void): string {
   const data = ctx.read();
   const now = ctx.now?.() ?? new Date().toISOString();
   const with_ = <S extends z.ZodType>(schema: S, run: (args: z.infer<S>) => string): string => {
@@ -756,16 +778,6 @@ function runTool(ctx: TurnContext, name: string, json: string, emit: (item: Chat
           scheme: schemeOf(template.plan),
           minutes: len ? Math.round(len.seconds / 60) : undefined,
         });
-      });
-    // Spec: MIM-7, MIM-8
-    case "create_exercise":
-      return with_(ExerciseArgs, (a) => {
-        const checked = checkedExercise(data, a.exercise, a.replaces);
-        if ("problems" in checked) return JSON.stringify({ ok: false, saved: false, problems: checked.problems });
-        const ex = checked.exercise;
-        ctx.update((d) => upsertExercise(d, ex));
-        emit({ kind: "exercise", exerciseId: ex.id });
-        return JSON.stringify({ ok: true, saved: true, id: ex.id });
       });
     case "recommend_workout":
       return with_(RecommendArgs, (a) => {
@@ -869,7 +881,7 @@ export async function runTurn(outer: TurnContext, text?: string): Promise<void> 
         const label = queryLabel(call.function.name, json);
         if (label !== null) queries.push({ kind: "query", tool: call.function.name, label });
         try {
-          result = runTool(ctx, call.function.name, json, (item) => { shown.push(item); });
+          result = await runTool(ctx, call.function.name, json, (item) => { shown.push(item); });
         } catch (e) {
           result = JSON.stringify({ ok: false, problem: `tool failed: ${errorText(e)}` });
         }

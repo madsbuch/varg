@@ -246,7 +246,10 @@ and reconcile what changed.
   animation (`Exercise.guide`: key poses on the shared skeleton, the
   `MotionSchema`). The animation must pass `motionProblems`: the rules the
   built-ins' animation tests hold (reach, stage, ground, seamless loop, no
-  snapping joints). Nothing is saved otherwise. Mímir may replace only an
+  snapping joints). Nothing is saved otherwise. The check samples the loop
+  a thousand times a second, so it runs in its own Web Worker
+  (`motion-worker.ts` through `checkMotion`), never on the UI thread:
+  there it froze the app for most of a second on a phone. Mímir may replace only an
   exercise it created, never with another metric; a built-in is never
   rewritten. Programs may use the built-ins and Mímir's own exercises
   (`usableExercises`), never one logged by hand without an animation.
