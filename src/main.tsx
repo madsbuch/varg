@@ -6,6 +6,7 @@ import "./styles.css";
 import { initKv } from "./lib/kv";
 import { importWebViewAudio } from "./lib/blobs";
 import { errorText } from "./lib/http";
+import { watchKeyboard } from "./lib/keyboard";
 
 /**
  * Android webviews draw edge-to-edge under the system status bar but
@@ -26,6 +27,7 @@ function applyAndroidInsetFallback(): void {
   }
 }
 applyAndroidInsetFallback();
+watchKeyboard();
 
 const rootEl = document.getElementById("root");
 if (!rootEl) throw new Error("Missing #root element");

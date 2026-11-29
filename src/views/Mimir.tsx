@@ -78,6 +78,14 @@ export default function Mimir({ goto, openWorkout }: { goto: (t: Tab, view?: Sag
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
   }, [items.length, turn.busy, view.kind]);
+  // The keyboard coming up shrinks the thread: keep the newest message in view.
+  useEffect(() => {
+    const vv = typeof window === "undefined" ? undefined : window.visualViewport;
+    if (!vv) return;
+    const keep = () => { end.current?.scrollIntoView({ block: "end" }); };
+    vv.addEventListener("resize", keep);
+    return () => { vv.removeEventListener("resize", keep); };
+  }, []);
 
   // Spec: counsel.ACT-6
   const open = (target: { screen: Screen } | { workoutId: string }) => {

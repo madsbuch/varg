@@ -304,6 +304,9 @@ describe("identity", () => {
   test("the instructions give the profession, purpose, data, model, and the owner's date and time", () => {
     const prompt = systemPrompt(freshData(null), "test/model", new Date("2026-11-28T12:34:00Z"));
     expect(prompt).toContain(`You are ${PROFESSION}`);
+    // It names itself when asked, and never opens an answer with it.
+    expect(prompt).toContain("never introduce yourself");
+    expect(prompt).not.toContain("introduce yourself as");
     expect(prompt).toContain(PURPOSE);
     expect(prompt).toContain("THE DATA.");
     expect(prompt).toContain("You are an AI, the model test/model");

@@ -2233,11 +2233,19 @@ textarea {
 
 /* --- Mímir, the trainer (views/Mimir.tsx): a chat that fills the screen,
    its composer pinned above the tab bar --- */
+/* A fixed frame: the header stays at the top, the composer at the bottom
+   (on the keyboard when it is up), and only the thread scrolls. */
 .mimir-screen {
   display: flex;
   flex-direction: column;
-  min-height: 100%;
+  height: 100%;
+  min-height: 0;
   padding-bottom: 0;
+}
+.mimir-head,
+.mimir-setup,
+.mimir-composer {
+  flex: 0 0 auto;
 }
 .mimir-head {
   display: flex;
@@ -2326,6 +2334,9 @@ textarea {
 /* The thread grows; the composer stays at the bottom. */
 .mimir-thread {
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -2387,6 +2398,16 @@ textarea {
   text-align: left;
 }
 .mimir-starter-go { color: var(--accent); font-size: 18px; }
+
+/* The keyboard is up (lib/keyboard.ts): what is being typed gets the room.
+   The tab bar steps aside, and the welcome keeps only its starters. */
+@media (max-width: 767px) {
+  html[data-keyboard="open"] .tabbar { display: none; }
+}
+html[data-keyboard="open"] .mimir-welcome-mark,
+html[data-keyboard="open"] .mimir-welcome-title,
+html[data-keyboard="open"] .mimir-welcome-sub { display: none; }
+html[data-keyboard="open"] .mimir-starters { margin-top: 0; }
 
 .mimir-msg {
   font-size: 15px;
@@ -2474,8 +2495,6 @@ textarea {
 .mimir-cutoff-actions .btn { width: auto; }
 
 .mimir-composer {
-  position: sticky;
-  bottom: 0;
   margin: 0 -16px;
   padding: 8px 16px 12px;
   background: var(--bg);
@@ -2521,10 +2540,13 @@ textarea {
 
 /* The list of chats */
 .mimir-chats {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding-top: 14px;
+  padding: 14px 0 16px;
 }
 .mimir-empty-line { color: var(--muted); padding: 24px 0; text-align: center; }
 .mimir-chat-row {
