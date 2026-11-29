@@ -17,7 +17,7 @@ import {
   newSession,
   upsertSession,
 } from "../lib/store";
-import { templatesWith, usableExercises } from "../lib/programs";
+import { templatesWith, usableExercises, withoutProgram } from "../lib/programs";
 import { templateProblems } from "../lib/template-check";
 import { bestPRFor } from "../lib/prs";
 import { musicProfileFor } from "../lib/music";
@@ -361,6 +361,11 @@ function StartScreen({ openId }: { openId: string | null }) {
           exercises={data.exercises}
           onStart={() => { startFromTemplate(selectedTemplate.id); }}
           onClose={() => { setSelectedTemplate(null); }}
+          onDelete={() => {
+            const id = selectedTemplate.id;
+            setSelectedTemplate(null);
+            update((d) => withoutProgram(d, id));
+          }}
         />
       )}
       {startError && (

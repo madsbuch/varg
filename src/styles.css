@@ -2231,81 +2231,338 @@ textarea {
   }
 }
 
-/* --- Mímir, the trainer --- */
-.mimir-chat {
+/* --- Mímir, the trainer (views/Mimir.tsx): a chat that fills the screen,
+   its composer pinned above the tab bar --- */
+.mimir-screen {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-top: 14px;
+  min-height: 100%;
+  padding-bottom: 0;
 }
-.mimir-msg {
-  max-width: 88%;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm, 10px);
-  background: var(--panel);
-  border: 1px solid var(--line);
-  font-size: 14px;
-  line-height: 1.45;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-.mimir-msg.user {
-  align-self: flex-end;
-  background: var(--panel-2);
-}
-.mimir-msg.md-msg {
-  white-space: normal;
-}
-.mimir-model {
-  margin-top: 4px;
-  font-size: 11px;
-  color: var(--muted);
-}
-.mimir-query {
-  font-size: 12px;
-  color: var(--muted);
-}
-.mimir-chats {
+.mimir-head {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 12px;
-}
-.mimir-chats .row {
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
 }
-.mimir-chats .chat-title {
+.mimir-head-text {
   flex: 1;
   min-width: 0;
-  text-align: left;
+}
+.mimir-head-text .eyebrow {
+  margin: 0;
+  font-size: 11px;
+}
+.mimir-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.25;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* Skipan's sections (views/Settings.tsx) */
-.settings-list .list-item.on {
-  background: var(--panel-2);
-  box-shadow: inset 3px 0 0 var(--accent);
-}
-.settings-foot {
-  margin-top: 14px;
-  font-size: 12px;
-  text-align: center;
-}
-.settings-screen.settings-wide {
-  max-width: 1100px;
-}
-.settings-split {
+.mimir-mark {
+  flex: 0 0 auto;
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
-  gap: 24px;
-  align-items: start;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--on-accent);
 }
-.settings-split > .settings-list {
+.mimir-mark svg { width: 22px; height: 22px; }
+.mimir-icon {
+  position: relative;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+}
+.mimir-icon svg { width: 20px; height: 20px; }
+.mimir-icon:disabled { opacity: 0.4; }
+.mimir-icon.sm { width: 34px; height: 34px; border-radius: 10px; }
+.mimir-icon.sm svg { width: 17px; height: 17px; }
+.mimir-back { font-size: 26px; line-height: 1; margin-top: -3px; }
+.mimir-count {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+}
+.mimir-setup {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--danger-line);
+  border-radius: var(--radius-sm);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+}
+.mimir-setup-go { font-weight: 700; white-space: nowrap; }
+
+/* The thread grows; the composer stays at the bottom. */
+.mimir-thread {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 0 8px;
+}
+.mimir-welcome {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  text-align: center;
+  padding-top: 24px;
+}
+.mimir-welcome-mark {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--accent);
+}
+.mimir-welcome-mark svg { width: 34px; height: 34px; }
+.mimir-welcome-title {
+  margin-top: 14px;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+}
+.mimir-welcome-sub {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.mimir-starters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+  margin-top: 22px;
+}
+.mimir-starter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 56px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: left;
+}
+.mimir-starter-go { color: var(--accent); font-size: 18px; }
+
+.mimir-msg {
+  font-size: 15px;
+  line-height: 1.5;
+  word-break: break-word;
+}
+.mimir-msg.user {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 9px 13px;
+  border-radius: 16px 16px 4px 16px;
+  background: var(--accent);
+  color: var(--on-accent);
+  white-space: pre-wrap;
+}
+.mimir-msg.md-msg {
+  align-self: stretch;
+  white-space: normal;
+}
+.mimir-msg.error { color: var(--danger); }
+.mimir-query {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--panel-2);
+  font-size: 12px;
+  color: var(--muted);
+}
+.mimir-card {
+  max-width: 100%;
+}
+.mimir-card + .mimir-card {
+  margin-top: 0;
+}
+.mimir-stations {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  font-size: 13px;
+}
+.mimir-busy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.mimir-busy-label { flex: 1; min-width: 0; }
+.mimir-busy-warn { width: 100%; color: var(--danger); font-size: 12px; }
+.mimir-stop {
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+.mimir-dots { display: inline-flex; gap: 3px; }
+.mimir-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: mimir-dot 1.2s infinite ease-in-out both;
+}
+.mimir-dots i:nth-child(2) { animation-delay: 0.15s; }
+.mimir-dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes mimir-dot {
+  0%, 80%, 100% { opacity: 0.25; transform: scale(0.8); }
+  40% { opacity: 1; transform: scale(1); }
+}
+.mimir-cutoff {
+  padding: 12px 14px;
+  border: 1px solid var(--danger-line);
+  border-radius: var(--radius-sm);
+  background: var(--danger-bg);
+}
+.mimir-cutoff-text { color: var(--danger); font-size: 14px; word-break: break-word; }
+.mimir-cutoff-actions { display: flex; gap: 8px; margin-top: 10px; }
+.mimir-cutoff-actions .btn { width: auto; }
+
+.mimir-composer {
   position: sticky;
-  top: 0;
+  bottom: 0;
+  margin: 0 -16px;
+  padding: 8px 16px 12px;
+  background: var(--bg);
 }
+.mimir-composer-box {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 6px 6px 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--panel);
+}
+.mimir-composer-box:focus-within { border-color: var(--accent); }
+.mimir-composer-box textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 8px 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  box-shadow: none;
+  resize: none;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.mimir-send {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.mimir-send svg { width: 20px; height: 20px; stroke-width: 2.5; }
+.mimir-send:disabled { opacity: 0.35; }
+
+/* The list of chats */
+.mimir-chats {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 14px;
+}
+.mimir-empty-line { color: var(--muted); padding: 24px 0; text-align: center; }
+.mimir-chat-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+}
+.mimir-chat-row.on { box-shadow: inset 3px 0 0 var(--accent); }
+.mimir-chat-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+.mimir-chat-title {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 600;
+}
+.mimir-chat-when { font-size: 12px; color: var(--muted); }
+.mimir-cut { color: var(--danger); }
+.workout-delete { display: block; margin: 14px auto 0; font-size: 13px; }
+
 /* Skipan → Mímir: OpenRouter's model list */
 .model-list {
   max-height: 360px;
@@ -2351,32 +2608,3 @@ textarea {
 .md-table { overflow-x: auto; margin: 0 0 8px; }
 .md table { border-collapse: collapse; font-size: 13px; }
 .md th, .md td { border: 1px solid var(--line); padding: 3px 6px; text-align: left; }
-.mimir-card {
-  max-width: 100%;
-}
-.mimir-card + .mimir-card {
-  margin-top: 0;
-}
-.mimir-stations {
-  margin: 8px 0 0;
-  padding-left: 20px;
-  font-size: 13px;
-}
-.mimir-busy {
-  font-size: 13px;
-}
-.mimir-input {
-  position: sticky;
-  bottom: 0;
-  display: flex;
-  gap: 8px;
-  align-items: flex-end;
-  margin-top: 12px;
-  padding: 8px 0;
-  background: var(--bg);
-}
-.mimir-input textarea {
-  flex: 1;
-  min-width: 0;
-  resize: none;
-}

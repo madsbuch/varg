@@ -6,15 +6,19 @@ import { formatSeconds } from "../lib/units";
 import { emomRoundsTarget } from "../lib/wod";
 import { MusicPicker } from "./MusicPicker";
 import ExerciseAnim from "./ExerciseAnim";
-import { Sheet } from "./ui";
+import { ConfirmSheet, Sheet } from "./ui";
+import { useState } from "react";
 import { emomOf, flowOf, forTimeOf, intervalOf, isGuided, planExercises, schemeOf, templateExerciseIds } from "../lib/plan";
 
-export function WorkoutDetails({ template, exercises, onStart, onClose }: {
+export function WorkoutDetails({ template, exercises, onStart, onClose, onDelete }: {
   template: Template;
   exercises: Exercise[];
   onStart: () => void;
   onClose: () => void;
+  /** Delete the program: the owner's, like every program (Mímir writes them). */
+  onDelete?: () => void;
 }) {
+  const [deleting, setDeleting] = useState(false);
   const byId = new Map(exercises.map(ex => [ex.id, ex]));
   // Keep every slot, including repeated movements and missing exercises.
   // A flow lists its steps — each pose with its own time and side.
@@ -121,6 +125,20 @@ export function WorkoutDetails({ template, exercises, onStart, onClose }: {
           {plan || flow || emom ? "Start guided" : forTime ? "Start the clock" : "Start workout"}
         </button>
       </div>
+      {onDelete && (
+        <button className="link faint workout-delete" onClick={() => { setDeleting(true); }}>
+          Delete program
+        </button>
+      )}
+      {deleting && onDelete && (
+        <ConfirmSheet
+          title={`Delete ${template.name}?`}
+          message="Sessions you logged with it stay in the Saga."
+          confirmLabel="Delete"
+          onConfirm={onDelete}
+          onClose={() => { setDeleting(false); }}
+        />
+      )}
     </Sheet>
   );
 }
