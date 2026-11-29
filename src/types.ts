@@ -8,6 +8,9 @@ import type { z } from "zod";
 import type {
   CategorySchema,
   ChatItemSchema,
+  GuideSchema,
+  MotionPropSchema,
+  MotionSchema,
   ChatSchema,
   ChatMessageSchema,
   EmomStationSchema,
@@ -95,7 +98,13 @@ export type ForTimePlan = Extract<Plan, { kind: "forTime" }>;
 export type RidePlan = Extract<Plan, { kind: "ride" }>;
 export type LoggedPlan = Extract<Plan, { kind: "logged" }>;
 
-/** A workout: a built-in (seed.ts) or one Mímir wrote. */
+/** An animation Mímir authored, as data (exercise-motion.ts draws it). */
+export type MotionData = z.infer<typeof MotionSchema>;
+export type MotionProp = z.infer<typeof MotionPropSchema>;
+/** The animation, cues and gear of an exercise Mímir created. */
+export type Guide = z.infer<typeof GuideSchema>;
+
+/** A workout: one of the owner's programs. */
 export type Template = z.infer<typeof TemplateSchema>;
 
 /* ---------------------------------- Mímir --------------------------------- */

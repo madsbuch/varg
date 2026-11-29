@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { seedTemplates } from "../src/lib/seed";
+import { firstPrograms } from "../src/db/first-programs";
 import { exerciseGear } from "../src/lib/library";
 import { templateGear } from "../src/lib/gear";
 
 const kit = (id: string) => {
-  const tpl = seedTemplates().find((t) => t.id === id);
+  const tpl = firstPrograms().find((t) => t.id === id);
   if (!tpl) throw new Error(`no template ${id}`);
   return templateGear(tpl, exerciseGear).map((g) => (g.detail ? `${g.label} · ${g.detail}` : g.label));
 };
@@ -30,7 +30,7 @@ describe("workout kit lists", () => {
   });
 
   test("bodyweight workouts list nothing", () => {
-    const empty = seedTemplates().filter((t) => templateGear(t, exerciseGear).length === 0).map((t) => t.id);
+    const empty = firstPrograms().filter((t) => templateGear(t, exerciseGear).length === 0).map((t) => t.id);
     expect(empty).toContain("tpl-navy-prt");
   });
 });

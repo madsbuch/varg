@@ -11,10 +11,14 @@ import { recomputePRs } from "./prs";
 import { z } from "zod";
 import { parseJsonAs } from "./schema";
 import { readDataBlob } from "../db/read";
+import { firstPrograms } from "../db/first-programs";
+
+const FIRST_PROGRAMS_AT = "2026-11-29T00:00:00.000Z";
 import type { Loaded } from "../db/persistence";
 
 export const STORAGE_KEY = "varg.data.v1";
-const DATA_VERSION = 1;
+/** 2: the workouts that used to ship built in are programs (first-programs.ts). */
+const DATA_VERSION = 2;
 
 export function uid(prefix = "id"): string {
   const rand = Math.random().toString(36).slice(2, 10);
@@ -28,7 +32,7 @@ function emptyData(): AppData {
     exercises: seedExercises(),
     sessions: [],
     prs: [],
-    programs: [],
+    programs: firstPrograms().map((template) => ({ id: template.id, template, savedAt: FIRST_PROGRAMS_AT })),
     mimir: { chats: [], items: [], messages: [] },
   };
 }
@@ -95,7 +99,15 @@ export function loadData(): Loaded {
   const parsed = parseJsonAs(z.unknown(), raw, STORAGE_KEY);
   if (!parsed.ok) return { data: emptyData(), problems: parsed.problems };
   const loaded = readDataBlob(parsed.value);
-  return { data: mergeBuiltIns(loaded.data), problems: loaded.problems };
+  return { data: mergeBuiltIns(withFirstPrograms(loaded.data)), problems: loaded.problems };
+}
+
+/** As the Rust migration does, once: a blob from before version 2 gets the first programs it lacks. */
+export function withFirstPrograms(data: AppData): AppData {
+  if (data.version >= DATA_VERSION) return data;
+  const have = new Set(data.programs.map((p) => p.id));
+  const added = firstPrograms().filter((t) => !have.has(t.id)).map((template) => ({ id: template.id, template, savedAt: FIRST_PROGRAMS_AT }));
+  return { ...data, version: DATA_VERSION, programs: [...data.programs, ...added] };
 }
 
 export function saveData(data: AppData): void {

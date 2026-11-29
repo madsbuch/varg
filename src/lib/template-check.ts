@@ -237,11 +237,11 @@ export function templateProblems(tpl: Template, exercises: readonly Exercise[]):
   // or adds what no exercise implies.
   {
     const where = `${name} gear`;
-    const derived = new Set<GearId>(templateExerciseIds(tpl).flatMap((id) => exerciseGear(id)));
+    const derived = new Set<GearId>(templateExerciseIds(tpl).flatMap((id) => exerciseGear(id, exercises)));
     for (const id of tpl.gear?.extra ?? []) {
       fail(!derived.has(id), `${where}: "${id}" comes from its exercises already; drop it from extra`);
     }
-    const listed = new Set<string>(templateGear(tpl, exerciseGear).map((g) => g.id));
+    const listed = new Set<string>(templateGear(tpl, (id) => exerciseGear(id, exercises)).map((g) => g.id));
     for (const id of Object.keys(tpl.gear?.detail ?? {})) {
       fail(listed.has(id), `${where}: detail for "${id}", which the workout does not use`);
     }

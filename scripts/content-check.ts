@@ -1,8 +1,9 @@
 /**
- * Content check: the guards on the built-in workout content.
+ * Content check: the guards on the built-in content (exercises, songs) and
+ * on the programs the app moves into every phone once (first-programs.json).
  *
- * Programs are written by an agent editing seed.ts, so anything a reviewer
- * would have caught has to be caught here instead. Content that builds
+ * Programs are written by Mímir on the phone and checked there by the same
+ * template rules; what ships in the build is caught here instead. Content that builds
  * green and runs wrong on the phone is the worst outcome — see CLAUDE.md.
  *
  * The database itself (migrations, the upgrade from the Drizzle era, every
@@ -10,12 +11,12 @@
  *
  * Run with: bun run check:content
  */
-import { seedExercises, seedTemplates } from "../src/lib/seed";
+import { seedExercises } from "../src/lib/seed";
+import { firstPrograms } from "../src/db/first-programs";
 import { hasLibraryEntry } from "../src/lib/library";
 import { buildSongStyle, STYLE_LIMIT } from "../src/lib/music";
 import { BUILT_IN_SONGS, INTENSITY_NAMES, SETS, setById } from "../src/lib/songs";
 import { templateProblems } from "../src/lib/template-check";
-import { PROGRAM_PREFIX } from "../src/lib/programs";
 import * as prsModule from "../src/lib/prs";
 import { estimate1RM } from "../src/lib/units";
 import { PR_DIRECTION } from "../src/types";
@@ -60,17 +61,16 @@ assert(
 );
 
 // Every template rule lives in src/lib/template-check.ts, shared with
-// Mímir (the in-app trainer), which runs it over every program it proposes.
-// See there for the reasons behind each rule.
-for (const tpl of seedTemplates()) {
+// Mímir (the in-app trainer), which runs it over every program it writes.
+// The first programs land on every phone, so they are held to it too.
+for (const tpl of firstPrograms()) {
   const problems = templateProblems(tpl, seeded);
   assert(problems.length === 0, problems.join("\n  "));
 }
 // Duplicate template ids would make one shadow the other in the UI
 // and share a battle-track cache key.
-const tplIds = seedTemplates().map((x) => x.id);
+const tplIds = firstPrograms().map((x) => x.id);
 assert(new Set(tplIds).size === tplIds.length, "duplicate template ids");
-assert(tplIds.every((id) => !id.startsWith(PROGRAM_PREFIX)), `built-in template ids must not start with "${PROGRAM_PREFIX}" (Mímir's)`);
 
 // Every metric must map to a declared PR direction, and the declaration must
 // match what recomputePRs actually keeps. Before this landed, types.ts

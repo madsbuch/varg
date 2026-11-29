@@ -4,19 +4,21 @@
  * cannot turn a bent arm into a shorter straight arm. SVG samples are baked
  * once at module load; playback remains native SMIL, including offline.
  */
+import type { MotionData, MotionProp } from "../types";
+
 export type Point = readonly [number, number];
 type Pair<T> = readonly [T, T];
 type Bend = 1 | -1;
 const TAU = Math.PI * 2;
-const ARM = 12;
-const LEG = 17;
+export const ARM = 12;
+export const LEG = 17;
 const TORSO = 23;
 export const add = (a: Point, b: Point): Point => [a[0] + b[0], a[1] + b[1]];
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const between = (a: Point, b: Point, t: number): Point => [mix(a[0], b[0], t), mix(a[1], b[1], t)];
 const vector = (angle: number, length: number): Point => [Math.cos(angle * Math.PI / 180) * length, Math.sin(angle * Math.PI / 180) * length];
 export const distance = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-const shoulderAt = (hip: Point, lean: number) => add(hip, vector(lean - 90, TORSO));
+export const shoulderAt = (hip: Point, lean: number) => add(hip, vector(lean - 90, TORSO));
 const reach = (root: Point, a: number, b = a, length = ARM) => add(add(root, vector(a, length)), vector(b, length));
 
 export interface Pose {
@@ -70,7 +72,7 @@ export function required<T>(values: readonly T[], index: number): T {
 export interface Shape { d: string; style: "gear" | "far" | "body"; opacity?: number }
 export interface Ball { center: Point; radius: number; opacity?: number }
 export interface Scene { pose: Pose; shapes: Shape[]; balls: Ball[] }
-interface Motion {
+export interface Motion {
   dur: number;
   at: (t: number) => Pose;
   equipment?: (t: number, s: Skeleton) => { shapes?: Shape[]; balls?: Ball[] };
@@ -624,7 +626,42 @@ export const MOTIONS = {
 
 export type AnimKey = keyof typeof MOTIONS;
 export function sampleScene(key: AnimKey, t: number): Scene {
-  const motion: Motion = MOTIONS[key];
+  return sceneOf(MOTIONS[key], t);
+}
+
+/**
+ * An animation Mímir authored (Exercise.guide.motion) as a Motion: its key
+ * poses on the shared skeleton through the same eased timeline the built-ins
+ * use, one bend per limb for the whole loop, and its props drawn the same
+ * way in every frame. motion-check.ts holds it to the built-ins' rules.
+ */
+export function motionFromData(m: MotionData): Motion {
+  const keys = m.keys.map((k) => [k.at, {
+    hip: k.hip, lean: k.lean, feet: k.feet, hands: k.hands, knees: m.knees, elbows: m.elbows,
+    headLean: k.headLean ?? k.lean, spine: k.spine ?? 0, legProjection: k.legProjection ?? 1,
+  }] as const);
+  const at = timeline(keys);
+  return m.props.length === 0 ? { dur: m.dur, at } : { dur: m.dur, at, equipment: (_t, s) => propsAt(m.props, s) };
+}
+
+function propsAt(props: readonly MotionProp[], s: Skeleton): { shapes: Shape[]; balls: Ball[] } {
+  const shapes: Shape[] = [];
+  const balls: Ball[] = [];
+  const hand = s.arms[1][2];
+  for (const prop of props) {
+    switch (prop.kind) {
+      case "bar": shapes.push(bar(hand)); break;
+      case "ball": balls.push(ball(add(hand, [0, -1]), 4)); break;
+      case "kettlebell": shapes.push(gear(path([hand, add(hand, [1, 4])]))); balls.push(ball(add(hand, [1, 6]), 3.5)); break;
+      case "cable": for (const arm of s.arms) shapes.push(gear(path([arm[2], prop.anchor]))); break;
+      case "line": shapes.push(gear(path([prop.from, prop.to]))); break;
+    }
+  }
+  return { shapes, balls };
+}
+
+/** One frame of a motion: the solved skeleton and its equipment. */
+export function sceneOf(motion: Motion, t: number): Scene {
   const p = motion.at(Math.max(0, Math.min(1, t)));
   const s = skeleton(p);
   const equipment = motion.equipment?.(t, s);
@@ -641,6 +678,9 @@ export function sampleScene(key: AnimKey, t: number): Scene {
 
 /** Dense solved samples keep native interpolation below a pixel at player size. */
 export function bakeMotion(key: AnimKey) {
-  const count = Math.max(120, Math.ceil(MOTIONS[key].dur * 60));
-  return Array.from({ length: count + 1 }, (_, i) => sampleScene(key, i / count));
+  return bakeFrames(MOTIONS[key]);
+}
+export function bakeFrames(motion: Motion) {
+  const count = Math.max(120, Math.ceil(motion.dur * 60));
+  return Array.from({ length: count + 1 }, (_, i) => sceneOf(motion, i / count));
 }

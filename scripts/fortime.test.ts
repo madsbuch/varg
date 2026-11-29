@@ -7,12 +7,13 @@ import {
 } from "../src/lib/fortime";
 import type { ForTimeConfig } from "../src/lib/fortime";
 import { recomputePRs } from "../src/lib/prs";
-import { seedExercises, seedTemplates } from "../src/lib/seed";
+import { seedExercises } from "../src/lib/seed";
+import { firstPrograms } from "../src/db/first-programs";
 import { must } from "./must";
 import { forTimeOf, schemeOf } from "../src/lib/plan";
 
 const exercises = seedExercises();
-const murph = must(seedTemplates().find((t) => t.id === "tpl-murph"));
+const murph = must(firstPrograms().find((t) => t.id === "tpl-murph"));
 const stages = must(forTimeOf(murph)).stages;
 const byId = new Map(exercises.map((e) => [e.id, e]));
 const config: ForTimeConfig = {

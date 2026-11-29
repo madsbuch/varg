@@ -36,7 +36,7 @@ export function WorkoutDetails({ template, exercises, onStart, onClose }: {
   const plan = intervalOf(template);
   const forTime = forTimeOf(template);
   const flow = flowOf(template);
-  const kit = templateGear(template, exerciseGear);
+  const kit = templateGear(template, (id) => exerciseGear(id, exercises));
 
   return (
     <Sheet title={template.name} onClose={onClose}>

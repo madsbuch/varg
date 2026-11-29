@@ -23,11 +23,19 @@ fn exercise(id: &str) -> Exercise {
         metric: Metric::Reps,
         muscles: vec!["chest".into()],
         built_in: true,
+        guide: None,
     }
 }
 
 fn set(id: &str, reps: i32) -> WorkoutSet {
     WorkoutSet { id: id.into(), weight: None, reps: Some(reps), seconds: None, meters: None, rpe: None, done: true }
+}
+
+/// An in-memory store without the first programs the migrations put in.
+fn store_without_programs() -> Store {
+    let store = Store::open_in_memory().expect("open");
+    store.with(|c| Ok(diesel::sql_query("DELETE FROM programs").execute(c)?)).expect("clear");
+    store
 }
 
 fn session() -> Session {
@@ -61,14 +69,14 @@ fn fresh_database_records_the_versions_drizzle_files_map_to() {
     for (_, v) in DRIZZLE_TO_DIESEL {
         assert!(versions.iter().any(|x| x == v), "migration {v} not recorded: {versions:?}");
     }
-    assert_eq!(versions.len(), 5);
+    assert_eq!(versions.len(), 7);
 }
 
 #[test]
 fn schema_matches_migrations() {
     let store = Store::open_in_memory().expect("open");
     let expect: [(&str, &[&str]); 11] = [
-        ("exercises", &["id", "name", "category", "metric", "muscles", "built_in"]),
+        ("exercises", &["id", "name", "category", "metric", "muscles", "built_in", "guide"]),
         ("personal_records", &["id", "exercise_id", "kind", "value", "reps", "date", "session_id", "note", "manual"]),
         ("session_entries", &["id", "session_id", "exercise_id", "position", "note"]),
         ("sessions", &["id", "name", "date", "finished_at", "template_id", "note", "heart_rate"]),
@@ -216,10 +224,10 @@ fn records_replace_and_prune() {
 
 #[test]
 fn unreadable_rows_are_named_not_dropped_quietly() {
-    let store = Store::open_in_memory().expect("open");
+    let store = store_without_programs();
     store
         .with(|c| {
-            diesel::sql_query("INSERT INTO exercises VALUES ('ex-bad', 'Bad', 'yoga', 'reps', '[]', 1)").execute(c)?;
+            diesel::sql_query("INSERT INTO exercises (id, name, category, metric, muscles, built_in) VALUES ('ex-bad', 'Bad', 'yoga', 'reps', '[]', 1)").execute(c)?;
             diesel::sql_query("INSERT INTO programs VALUES ('mimir-bad', '[1,2]', 'now')").execute(c)?;
             diesel::sql_query("INSERT INTO sessions (id, name, date, heart_rate) VALUES ('h', 'H', 'd', '{oops')").execute(c)?;
             diesel::sql_query("INSERT INTO session_entries VALUES ('he', 'h', 'ex-push-up', 0, NULL)").execute(c)?;
@@ -304,6 +312,46 @@ fn the_old_conversation_becomes_the_first_chat() {
     // A phone that never talked to Mímir gets no empty chat.
     let fresh = Store::open_in_memory().expect("open").load().expect("load");
     assert!(fresh.mimir_chats.is_empty());
+}
+
+/// The workouts that used to ship built in arrive as programs, once: one
+/// the owner deleted does not come back when the store opens again.
+#[test]
+fn the_first_programs_arrive_once() {
+    let path = temp_db("first-programs");
+    let store = Store::open(&path).expect("open");
+    let snap = store.load().expect("load");
+    assert_eq!(snap.problems, Vec::<String>::new());
+    assert_eq!(snap.programs.len(), 41);
+    assert!(snap.programs.iter().any(|p| p.id == "tpl-murph" && p.template.name == "Murph"));
+    store.delete_program("tpl-murph").expect("delete");
+    drop(store);
+    let again = Store::open(&path).expect("reopen").load().expect("load");
+    assert_eq!(again.programs.len(), 40);
+    assert!(!again.programs.iter().any(|p| p.id == "tpl-murph"));
+}
+
+// Spec: MIM-7
+#[test]
+fn an_exercise_mimir_created_keeps_its_guide() {
+    let store = Store::open_in_memory().expect("open");
+    let guide: crate::model::Guide = serde_json::from_str(
+        r#"{"cues":["Pull the handles down to the hips."],"gear":[],"motion":{"dur":1.6,"knees":[-1,-1],"elbows":[1,1],
+        "keys":[{"at":0,"hip":[47,55],"lean":0,"feet":[[41,88],[53,88]],"hands":[[50,20],[55,20]]},
+                {"at":0.5,"hip":[44,62],"lean":30,"feet":[[41,88],[53,88]],"hands":[[48,60],[52,60]]},
+                {"at":1,"hip":[47,55],"lean":0,"feet":[[41,88],[53,88]],"hands":[[50,20],[55,20]]}],
+        "props":[{"kind":"cable","anchor":[66,8]},{"kind":"line","from":[66,8],"to":[66,88]}]}}"#,
+    )
+    .expect("a guide decodes");
+    let ex = Exercise { id: "ex-mimir-skierg".into(), built_in: false, guide: Some(guide), ..exercise("ex-mimir-skierg") };
+    store.save_exercise(&ex).expect("save");
+    assert_eq!(store.load().expect("load").exercises, vec![ex.clone()]);
+    // Taking the guide away clears the column rather than keeping the old one.
+    store.save_exercise(&Exercise { guide: None, ..ex }).expect("save");
+    assert_eq!(store.load().expect("load").exercises[0].guide, None);
+    // A bend is 1 or -1, nothing else.
+    assert!(serde_json::from_str::<crate::model::Bend>("2").is_err());
+    assert!(serde_json::from_str::<crate::model::Bend>("-1").is_ok());
 }
 
 #[test]
@@ -416,7 +464,7 @@ fn template(id: &str) -> Template {
 /// A program Mímir saved before plans: read, converted, written back once.
 #[test]
 fn old_shape_programs_and_cards_are_converted_once() {
-    let store = Store::open_in_memory().expect("open");
+    let store = store_without_programs();
     let old = r#"{"id":"mimir-old","name":"Old Circuit","branch":"Mímir","description":"x","scheme":"3 rounds · 1 stations · 20 s work / 10 s rest","level":"beginner","exerciseIds":["ex-push-up"],"music":{"bpm":140,"style":"s","theme":"t","energy":3},"interval":{"work":20,"rest":10,"rounds":3}}"#;
     let logged = r#"{"id":"mimir-heavy","name":"Heavy","branch":"Mímir","description":"x","scheme":"5 × 5","level":"advanced","estimateMinutes":45,"exerciseIds":["ex-back-squat"],"music":{"bpm":140,"style":"s","theme":"t"}}"#;
     let card = format!(r#"{{"kind":"program","template":{old},"saved":true}}"#);

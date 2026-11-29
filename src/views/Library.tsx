@@ -64,7 +64,7 @@ export default function Library() {
       <h2 className="screen-title">Exercise library</h2>
 
       <button className="list-item" style={{ marginBottom: 12 }} onClick={() => { push({ page: "music" }); }}>
-        <IconMusic />
+        <IconMusic width={24} height={24} style={{ flexShrink: 0 }} />
         <div style={{ flex: 1 }}>
           <div className="title">Music library</div>
           <div className="sub">Song sets · own tracks · composer</div>

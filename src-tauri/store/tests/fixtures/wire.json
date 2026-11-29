@@ -809,6 +809,129 @@
         "conditioning"
       ],
       "builtIn": true
+    },
+    {
+      "id": "ex-mimir-skierg",
+      "name": "SkiErg",
+      "category": "cardio",
+      "metric": "time",
+      "muscles": [
+        "lats"
+      ],
+      "builtIn": false,
+      "guide": {
+        "cues": [
+          "Drive the handles down."
+        ],
+        "gear": [
+          "rower"
+        ],
+        "side": "left",
+        "motion": {
+          "dur": 1.6,
+          "knees": [
+            -1,
+            -1
+          ],
+          "elbows": [
+            1,
+            -1
+          ],
+          "keys": [
+            {
+              "at": 0,
+              "hip": [
+                44,
+                55
+              ],
+              "lean": 0,
+              "feet": [
+                [
+                  40,
+                  88
+                ],
+                [
+                  50,
+                  88
+                ]
+              ],
+              "hands": [
+                [
+                  54,
+                  18
+                ],
+                [
+                  57,
+                  18
+                ]
+              ],
+              "headLean": 2.5,
+              "spine": -1,
+              "legProjection": 0.5
+            },
+            {
+              "at": 1,
+              "hip": [
+                44,
+                55
+              ],
+              "lean": 0,
+              "feet": [
+                [
+                  40,
+                  88
+                ],
+                [
+                  50,
+                  88
+                ]
+              ],
+              "hands": [
+                [
+                  54,
+                  18
+                ],
+                [
+                  57,
+                  18
+                ]
+              ],
+              "headLean": 2.5,
+              "spine": -1,
+              "legProjection": 0.5
+            }
+          ],
+          "props": [
+            {
+              "kind": "bar"
+            },
+            {
+              "kind": "ball"
+            },
+            {
+              "kind": "kettlebell"
+            },
+            {
+              "kind": "cable",
+              "anchor": [
+                68,
+                10
+              ]
+            },
+            {
+              "kind": "line",
+              "from": [
+                68,
+                6
+              ],
+              "to": [
+                68,
+                88
+              ]
+            }
+          ]
+        }
+      }
     }
   ],
   "sessions": [
@@ -943,7 +1066,6 @@
         "level": "beginner",
         "plan": {
           "kind": "flow",
-          "transition": 10,
           "steps": [
             {
               "exerciseId": "ex-childs-pose",
@@ -1022,6 +1144,7 @@
               "seconds": 30
             }
           ],
+          "transition": 10,
           "note": "both sides"
         },
         "music": {
@@ -1042,7 +1165,6 @@
         "level": "beginner",
         "plan": {
           "kind": "flow",
-          "transition": 10,
           "steps": [
             {
               "exerciseId": "ex-childs-pose",
@@ -1157,6 +1279,7 @@
               "seconds": 85
             }
           ],
+          "transition": 10,
           "note": "both sides"
         },
         "music": {
@@ -1207,12 +1330,12 @@
                 56,
                 75
               ],
-              "hrZone": 2,
               "seconds": 2400,
               "cadence": [
                 85,
                 95
-              ]
+              ],
+              "hrZone": 2
             }
           ],
           "scheme": "40 min in heart-rate zone 2 · 85–95 rpm · needs the strap"
@@ -1235,7 +1358,6 @@
         "level": "intermediate",
         "plan": {
           "kind": "ride",
-          "race": true,
           "segments": [
             {
               "label": "All out",
@@ -1250,6 +1372,7 @@
               ]
             }
           ],
+          "race": true,
           "scheme": "200 kcal @ 95–120 % FTP · for time",
           "estimateMinutes": 12
         },
@@ -2131,7 +2254,6 @@
         "level": "intermediate",
         "plan": {
           "kind": "ride",
-          "race": true,
           "segments": [
             {
               "label": "Rung one",
@@ -2186,6 +2308,7 @@
               ]
             }
           ],
+          "race": true,
           "scheme": "50 kcal · 3 min easy · 100 kcal · 3 min easy · 150 kcal @ 95–110 % FTP · for time",
           "estimateMinutes": 26
         },
@@ -2205,11 +2328,6 @@
         "branch": "CrossFit Benchmark",
         "description": "The sprint benchmark: thrusters and pull-ups, 21-15-9. Short and savage: most finish between 3 and 10 minutes.",
         "level": "advanced",
-        "gear": {
-          "detail": {
-            "barbell": "43/29 kg"
-          }
-        },
         "plan": {
           "kind": "forTime",
           "stages": [
@@ -2251,6 +2369,11 @@
           "bpm": 178,
           "style": "aggressive industrial metal, pounding drums",
           "theme": "Three minutes of pure redline, no pacing, just go"
+        },
+        "gear": {
+          "detail": {
+            "barbell": "43/29 kg"
+          }
         }
       },
       "savedAt": "2026-11-17"
@@ -2263,11 +2386,6 @@
         "branch": "CrossFit Scaled",
         "description": "Fran for before your first pull-up: the same 21-15-9, with a light bar and ring rows. Set the rings so the last rows are hard but clean.",
         "level": "beginner",
-        "gear": {
-          "detail": {
-            "barbell": "20/15 kg"
-          }
-        },
         "plan": {
           "kind": "forTime",
           "stages": [
@@ -2309,6 +2427,11 @@
           "bpm": 172,
           "style": "driving electronic rock, heavy kick",
           "theme": "Short and sharp, learn to suffer for a few minutes"
+        },
+        "gear": {
+          "detail": {
+            "barbell": "20/15 kg"
+          }
         }
       },
       "savedAt": "2026-11-17"
@@ -2321,11 +2444,6 @@
         "branch": "CrossFit Benchmark",
         "description": "Three rounds of a run, kettlebell swings and pull-ups.",
         "level": "advanced",
-        "gear": {
-          "detail": {
-            "kettlebell": "24/16 kg"
-          }
-        },
         "plan": {
           "kind": "forTime",
           "stages": [
@@ -2382,6 +2500,11 @@
           "bpm": 170,
           "style": "hard rock, galloping drums, distorted bass",
           "theme": "Run, swing, pull, three hard laps"
+        },
+        "gear": {
+          "detail": {
+            "kettlebell": "24/16 kg"
+          }
         }
       },
       "savedAt": "2026-11-17"
@@ -2394,11 +2517,6 @@
         "branch": "CrossFit Scaled",
         "description": "Helen with a lighter bell and ring rows in place of pull-ups.",
         "level": "beginner",
-        "gear": {
-          "detail": {
-            "kettlebell": "16/12 kg"
-          }
-        },
         "plan": {
           "kind": "forTime",
           "stages": [
@@ -2455,6 +2573,11 @@
           "bpm": 164,
           "style": "punchy rock, steady drive",
           "theme": "Three honest rounds, keep moving"
+        },
+        "gear": {
+          "detail": {
+            "kettlebell": "16/12 kg"
+          }
         }
       },
       "savedAt": "2026-11-17"
@@ -2467,11 +2590,6 @@
         "branch": "CrossFit Benchmark",
         "description": "Row, thrusters, pull-ups: one long chipper, one lap each.",
         "level": "advanced",
-        "gear": {
-          "detail": {
-            "barbell": "20/15 kg"
-          }
-        },
         "plan": {
           "kind": "forTime",
           "stages": [
@@ -2498,6 +2616,11 @@
           "bpm": 168,
           "style": "dark electronic, rolling bassline, hard drums",
           "theme": "Pull the erg, then grind through the bar"
+        },
+        "gear": {
+          "detail": {
+            "barbell": "20/15 kg"
+          }
         }
       },
       "savedAt": "2026-11-17"
@@ -2510,11 +2633,6 @@
         "branch": "CrossFit Scaled",
         "description": "Jackie with a training bar and ring rows.",
         "level": "beginner",
-        "gear": {
-          "detail": {
-            "barbell": "15/10 kg"
-          }
-        },
         "plan": {
           "kind": "forTime",
           "stages": [
@@ -2541,6 +2659,11 @@
           "bpm": 160,
           "style": "dark electronic, steady groove",
           "theme": "A long steady chipper, find a rhythm and hold it"
+        },
+        "gear": {
+          "detail": {
+            "barbell": "15/10 kg"
+          }
         }
       },
       "savedAt": "2026-11-17"
@@ -2553,11 +2676,6 @@
         "branch": "CrossFit Benchmark",
         "description": "One movement, one number: 150 wall balls. Break them into sets before you have to: 10s or 15s with short rests.",
         "level": "intermediate",
-        "gear": {
-          "detail": {
-            "wallBall": "9/6 kg · 3 m target"
-          }
-        },
         "plan": {
           "kind": "forTime",
           "stages": [
@@ -2574,6 +2692,11 @@
           "bpm": 166,
           "style": "relentless techno, four-on-the-floor",
           "theme": "Squat, throw, catch, one hundred and fifty times"
+        },
+        "gear": {
+          "detail": {
+            "wallBall": "9/6 kg · 3 m target"
+          }
         }
       },
       "savedAt": "2026-11-17"
@@ -2586,12 +2709,6 @@
         "branch": "CrossFit Benchmark",
         "description": "Five long rounds of running, jumping and throwing: a lung burner.",
         "level": "advanced",
-        "gear": {
-          "detail": {
-            "box": "60/50 cm",
-            "wallBall": "9/6 kg · 3 m target"
-          }
-        },
         "plan": {
           "kind": "forTime",
           "stages": [
@@ -2678,6 +2795,12 @@
           "bpm": 168,
           "style": "hard electronic rock, big drums",
           "theme": "Five rounds of lungs and legs, keep the engine running"
+        },
+        "gear": {
+          "detail": {
+            "box": "60/50 cm",
+            "wallBall": "9/6 kg · 3 m target"
+          }
         }
       },
       "savedAt": "2026-11-17"
@@ -3000,11 +3123,6 @@
         "branch": "Forsvaret",
         "description": "March training under load, inspired by Træn med Forsvaret.",
         "level": "intermediate",
-        "gear": {
-          "detail": {
-            "ruck": "10 kg"
-          }
-        },
         "plan": {
           "kind": "logged",
           "exercises": [
@@ -3017,6 +3135,11 @@
           "bpm": 120,
           "style": "marching drums, nordic folk undertones, hypnotic low drone",
           "theme": "Field march across Danish terrain, endless steady kilometres"
+        },
+        "gear": {
+          "detail": {
+            "ruck": "10 kg"
+          }
         }
       },
       "savedAt": "2026-11-17"
@@ -3056,14 +3179,6 @@
         "branch": "CrossFit Hero WOD",
         "description": "In memory of Lt. Michael Murphy. Traditionally done wearing a 9 kg vest.",
         "level": "advanced",
-        "gear": {
-          "extra": [
-            "vest"
-          ],
-          "detail": {
-            "vest": "9 kg · traditional"
-          }
-        },
         "plan": {
           "kind": "forTime",
           "stages": [
@@ -3100,6 +3215,14 @@
           "bpm": 175,
           "style": "aggressive electronic rock, pounding drums, distorted guitar",
           "theme": "Relentless hero tribute, pain, honor, pushing past the limit"
+        },
+        "gear": {
+          "extra": [
+            "vest"
+          ],
+          "detail": {
+            "vest": "9 kg · traditional"
+          }
         }
       },
       "savedAt": "2026-11-17"
@@ -3112,14 +3235,6 @@
         "branch": "U.S. Army",
         "description": "Six-event test of combat readiness. Log each event's score.",
         "level": "advanced",
-        "gear": {
-          "detail": {
-            "barbell": "Hex bar",
-            "medBall": "4.5 kg",
-            "sled": "41 kg",
-            "carryPair": "2 × 18 kg"
-          }
-        },
         "plan": {
           "kind": "logged",
           "exercises": [
@@ -3137,6 +3252,14 @@
           "bpm": 160,
           "style": "hard military trap, heavy 808s, snare cadence",
           "theme": "Combat readiness test, focused aggression under pressure"
+        },
+        "gear": {
+          "detail": {
+            "barbell": "Hex bar",
+            "medBall": "4.5 kg",
+            "sled": "41 kg",
+            "carryPair": "2 × 18 kg"
+          }
         }
       },
       "savedAt": "2026-11-17"
@@ -3233,20 +3356,6 @@
           "kind": "emom",
           "minute": 60,
           "rounds": 3,
-          "warmup": [
-            {
-              "exerciseId": "ex-run-in-place",
-              "seconds": 40
-            },
-            {
-              "exerciseId": "ex-arm-circles",
-              "seconds": 40
-            },
-            {
-              "exerciseId": "ex-air-squat",
-              "seconds": 40
-            }
-          ],
           "stations": [
             {
               "exerciseId": "ex-burpee",
@@ -3303,6 +3412,20 @@
               ],
               "focus": "Core, stability"
             }
+          ],
+          "warmup": [
+            {
+              "exerciseId": "ex-run-in-place",
+              "seconds": 40
+            },
+            {
+              "exerciseId": "ex-arm-circles",
+              "seconds": 40
+            },
+            {
+              "exerciseId": "ex-air-squat",
+              "seconds": 40
+            }
           ]
         },
         "music": {
@@ -3321,29 +3444,10 @@
         "branch": "CrossFit",
         "description": "One kettlebell, twenty minutes. Two minutes of warm-up, then 18 minutes on the minute: swings, goblet squats, clean and press, skipping to breathe, rows, dead bugs. Three rounds, the reps climbing each round; the rest of the minute is rest.",
         "level": "intermediate",
-        "gear": {
-          "detail": {
-            "kettlebell": "12–24 kg"
-          }
-        },
         "plan": {
           "kind": "emom",
           "minute": 60,
           "rounds": 3,
-          "warmup": [
-            {
-              "exerciseId": "ex-run-in-place",
-              "seconds": 40
-            },
-            {
-              "exerciseId": "ex-arm-circles",
-              "seconds": 40
-            },
-            {
-              "exerciseId": "ex-air-squat",
-              "seconds": 40
-            }
-          ],
           "stations": [
             {
               "exerciseId": "ex-kb-swing",
@@ -3401,12 +3505,31 @@
               ],
               "focus": "Core, stability"
             }
+          ],
+          "warmup": [
+            {
+              "exerciseId": "ex-run-in-place",
+              "seconds": 40
+            },
+            {
+              "exerciseId": "ex-arm-circles",
+              "seconds": 40
+            },
+            {
+              "exerciseId": "ex-air-squat",
+              "seconds": 40
+            }
           ]
         },
         "music": {
           "bpm": 150,
           "style": "heavy industrial electronic, iron-hammer percussion, dark bass, no vocals",
           "theme": "Swinging iron every minute on the minute, three rounds, no wasted breath"
+        },
+        "gear": {
+          "detail": {
+            "kettlebell": "12–24 kg"
+          }
         }
       },
       "savedAt": "2026-11-17"
@@ -3419,11 +3542,6 @@
         "branch": "Army Ranger / SF",
         "description": "Foot-march standard: 19.3 km with a 16 kg dry pack.",
         "level": "advanced",
-        "gear": {
-          "detail": {
-            "ruck": "16 kg"
-          }
-        },
         "plan": {
           "kind": "forTime",
           "stages": [
@@ -3440,6 +3558,11 @@
           "bpm": 130,
           "style": "dark folk percussion, marching cadence, low drone",
           "theme": "Long ruck under load, one step after another for hours"
+        },
+        "gear": {
+          "detail": {
+            "ruck": "16 kg"
+          }
         }
       },
       "savedAt": "2026-11-17"
@@ -3452,11 +3575,6 @@
         "branch": "CrossFit Hero WOD",
         "description": "In memory of USAF SSgt Timothy Davis.",
         "level": "advanced",
-        "gear": {
-          "detail": {
-            "barbell": "70/48 kg"
-          }
-        },
         "plan": {
           "kind": "forTime",
           "stages": [
@@ -3543,6 +3661,11 @@
           "bpm": 172,
           "style": "heavy metal, barbell-slamming riffs",
           "theme": "Five brutal barbell rounds in tribute, heavy and fast"
+        },
+        "gear": {
+          "detail": {
+            "barbell": "70/48 kg"
+          }
         }
       },
       "savedAt": "2026-11-17"
@@ -3571,10 +3694,10 @@
           "note": "5 min flow"
         },
         "music": {
-          "energy": 1,
           "bpm": 90,
           "style": "calm ambient, soft pads, minimal percussion, no vocals",
-          "theme": "Five minutes to unlock stiff joints before the day starts, unhurried, deliberate breath"
+          "theme": "Five minutes to unlock stiff joints before the day starts, unhurried, deliberate breath",
+          "energy": 1
         }
       },
       "savedAt": "2026-11-17"
@@ -3605,10 +3728,10 @@
           "note": "20 min flow"
         },
         "music": {
-          "energy": 1,
           "bpm": 80,
           "style": "spacious ambient drone, slow evolving textures, gentle rhythmic pulse, no vocals",
-          "theme": "Twenty minutes moving through hips, spine, shoulders and ankles, patient, full range, a wolf stretching out before the hunt"
+          "theme": "Twenty minutes moving through hips, spine, shoulders and ankles, patient, full range, a wolf stretching out before the hunt",
+          "energy": 1
         }
       },
       "savedAt": "2026-11-17"
@@ -3621,15 +3744,6 @@
         "branch": "Navy SEAL",
         "description": "1,000 box step-ups with a rucksack. Honors LT Chad Wilkinson.",
         "level": "advanced",
-        "gear": {
-          "extra": [
-            "ruck"
-          ],
-          "detail": {
-            "box": "50 cm",
-            "ruck": "20/16 kg"
-          }
-        },
         "plan": {
           "kind": "forTime",
           "stages": [
@@ -3646,6 +3760,15 @@
           "bpm": 135,
           "style": "somber cinematic percussion, steady stomping beat",
           "theme": "A thousand step-ups in remembrance, solemn, unbroken rhythm"
+        },
+        "gear": {
+          "extra": [
+            "ruck"
+          ],
+          "detail": {
+            "box": "50 cm",
+            "ruck": "20/16 kg"
+          }
         }
       },
       "savedAt": "2026-11-17"
@@ -3718,6 +3841,15 @@
       "chatId": "chat-b",
       "seq": 6,
       "body": {
+        "kind": "exercise",
+        "exerciseId": "ex-mimir-skierg"
+      }
+    },
+    {
+      "id": "i6",
+      "chatId": "chat-b",
+      "seq": 7,
+      "body": {
         "kind": "program",
         "template": {
           "id": "mimir-x",
@@ -3729,20 +3861,6 @@
             "kind": "emom",
             "minute": 60,
             "rounds": 3,
-            "warmup": [
-              {
-                "exerciseId": "ex-run-in-place",
-                "seconds": 40
-              },
-              {
-                "exerciseId": "ex-arm-circles",
-                "seconds": 40
-              },
-              {
-                "exerciseId": "ex-air-squat",
-                "seconds": 40
-              }
-            ],
             "stations": [
               {
                 "exerciseId": "ex-burpee",
@@ -3798,6 +3916,20 @@
                   16
                 ],
                 "focus": "Core, stability"
+              }
+            ],
+            "warmup": [
+              {
+                "exerciseId": "ex-run-in-place",
+                "seconds": 40
+              },
+              {
+                "exerciseId": "ex-arm-circles",
+                "seconds": 40
+              },
+              {
+                "exerciseId": "ex-air-squat",
+                "seconds": 40
               }
             ]
           },
@@ -3811,9 +3943,9 @@
       }
     },
     {
-      "id": "i6",
+      "id": "i7",
       "chatId": "chat-b",
-      "seq": 7,
+      "seq": 8,
       "body": {
         "kind": "program",
         "template": {
@@ -3826,20 +3958,6 @@
             "kind": "emom",
             "minute": 60,
             "rounds": 3,
-            "warmup": [
-              {
-                "exerciseId": "ex-run-in-place",
-                "seconds": 40
-              },
-              {
-                "exerciseId": "ex-arm-circles",
-                "seconds": 40
-              },
-              {
-                "exerciseId": "ex-air-squat",
-                "seconds": 40
-              }
-            ],
             "stations": [
               {
                 "exerciseId": "ex-burpee",
@@ -3895,6 +4013,20 @@
                   16
                 ],
                 "focus": "Core, stability"
+              }
+            ],
+            "warmup": [
+              {
+                "exerciseId": "ex-run-in-place",
+                "seconds": 40
+              },
+              {
+                "exerciseId": "ex-arm-circles",
+                "seconds": 40
+              },
+              {
+                "exerciseId": "ex-air-squat",
+                "seconds": 40
               }
             ]
           },

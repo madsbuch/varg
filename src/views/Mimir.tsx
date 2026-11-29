@@ -27,6 +27,8 @@ import { formatSeconds } from "../lib/units";
 import { ConfirmSheet } from "../components/ui";
 import { IconTrash } from "../components/icons";
 import { Markdown } from "../components/Markdown";
+import ExerciseAnim from "../components/ExerciseAnim";
+import { libraryFor } from "../lib/library";
 import { schemeOf } from "../lib/plan";
 
 const STARTERS = [
@@ -298,6 +300,9 @@ function Item({ item, find, onSave, onOpen }: {
           )}
         </ProgramCard>
       );
+    // Spec: MIM-7
+    case "exercise":
+      return <ExerciseCard exerciseId={item.exerciseId} />;
     case "pick": {
       const t = find(item.templateId);
       if (!t) return <div className="mimir-msg" style={{ color: "var(--danger)" }}>Workout gone · {item.templateId}</div>;
@@ -308,6 +313,28 @@ function Item({ item, find, onSave, onOpen }: {
       );
     }
   }
+}
+
+/** An exercise Mímir created: its animation, as the player will show it, and its cues. */
+function ExerciseCard({ exerciseId }: { exerciseId: string }) {
+  const { data } = useApp();
+  const ex = data.exercises.find((e) => e.id === exerciseId);
+  if (!ex) return <div className="mimir-msg" style={{ color: "var(--danger)" }}>Exercise gone · {exerciseId}</div>;
+  const guide = libraryFor(ex);
+  return (
+    <div className="card mimir-card">
+      <div className="row" style={{ alignItems: "center", gap: 12 }}>
+        <ExerciseAnim anim={guide.anim} size={96} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <strong>{ex.name}</strong>
+          <div className="muted" style={{ fontSize: 13 }}>New exercise · {ex.metric.replace("_", " ")} · {ex.muscles.join(", ")}</div>
+        </div>
+      </div>
+      <ul className="mimir-stations">
+        {guide.cues.map((c) => <li key={c}>{c}</li>)}
+      </ul>
+    </div>
+  );
 }
 
 function ProgramCard({ template: t, why, children }: { template: Template; why?: string; children: ReactNode }) {

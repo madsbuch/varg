@@ -17,7 +17,7 @@ import {
   newSession,
   upsertSession,
 } from "../lib/store";
-import { isProgram, templatesWith } from "../lib/programs";
+import { templatesWith, usableExercises } from "../lib/programs";
 import { templateProblems } from "../lib/template-check";
 import { bestPRFor } from "../lib/prs";
 import { musicProfileFor } from "../lib/music";
@@ -208,10 +208,10 @@ function StartScreen({ openId }: { openId: string | null }) {
   const startFromTemplate = (templateId: string) => {
     const tpl = templates.find((t) => t.id === templateId);
     if (!tpl) return;
-    // A saved program was checked when Mímir wrote it; check it again in
-    // case the rules or the exercises changed since. Never run it wrong.
-    if (isProgram(tpl.id)) {
-      const problems = templateProblems(tpl, data.exercises.filter((e) => e.builtIn && !e.deprecated));
+    // A program was checked when Mímir wrote it; check it again in case
+    // the rules or the exercises changed since. Never run it wrong.
+    {
+      const problems = templateProblems(tpl, usableExercises(data.exercises));
       if (problems.length > 0) {
         setStartError(problems.join(" · "));
         return;

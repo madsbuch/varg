@@ -1,7 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/madsbuch/better-github/main/schema/spec.schema.json",
   "title": "Mímir",
-  "summary": "The trainer in the app: it writes programs with the owner and recommends what to train.",
+  "summary": "The trainer in the app: it writes and edits every program with the owner, creates exercises, and recommends what to train.",
   "order": 3,
   "description": "Mímir is the agent of the shared part Counsel in Varg: the profession is the trainer, the data is the training log, records, watch readiness and the workout library.",
   "requirements": [
@@ -21,10 +21,20 @@
     },
     {
       "id": "MIM-3",
-      "text": "A program Mímir proposes or saves passes the same template rules as the built-in workouts, and names only built-in exercises that are not deprecated.",
+      "text": "A program Mímir proposes or saves passes the template rules, and names only exercises that are not deprecated and have their own animation: the built-ins and those Mímir created.",
       "related": [
-        "#counsel.ACT-2"
-      ]
+        "#counsel.ACT-2",
+        "#MIM-7"
+      ],
+      "history": [
+        {
+          "version": 1,
+          "text": "A program Mímir proposes or saves passes the same template rules as the built-in workouts, and names only built-in exercises that are not deprecated.",
+          "reason": "Mímir can create exercises with an animation of its own, so a program may use them as it uses the built-ins.",
+          "date": "2026-11-29"
+        }
+      ],
+      "version": 2
     },
     {
       "id": "MIM-4",
@@ -32,6 +42,33 @@
       "related": [
         "#counsel.ACT-3",
         "#counsel.ACT-4"
+      ]
+    },
+    {
+      "id": "MIM-5",
+      "text": "The workouts that used to ship built in are moved into the owner's programs once, keeping their ids, and the app ships no programs of its own; a program deleted on the phone stays deleted."
+    },
+    {
+      "id": "MIM-6",
+      "text": "Mímir can change or replace any of the owner's programs, the ones that used to ship built in included.",
+      "related": [
+        "#counsel.ACT-4",
+        "#MIM-5"
+      ]
+    },
+    {
+      "id": "MIM-7",
+      "text": "Mímir can create an exercise: its name, category, metric, muscles, gear, cues and an animation it authors on the shared skeleton.",
+      "related": [
+        "#counsel.ACT-1"
+      ]
+    },
+    {
+      "id": "MIM-8",
+      "text": "An exercise Mímir creates is saved only when its animation keeps the rules the built-in animations are tested against: limbs of fixed length reaching every target, everything on the stage, nothing below the ground, a seamless loop and no joint that flips; otherwise nothing is saved and Mímir is told why.",
+      "related": [
+        "#MIM-7",
+        "#counsel.ACT-5"
       ]
     }
   ]

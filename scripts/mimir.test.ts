@@ -4,7 +4,8 @@
  * breaks a template rule can reach Save.
  */
 import { describe, expect, test } from "bun:test";
-import { EX, seedExercises, seedTemplates } from "../src/lib/seed";
+import { EX, seedExercises } from "../src/lib/seed";
+import { firstPrograms } from "../src/db/first-programs";
 import { readProgram } from "../src/lib/mimir";
 import { templateProblems } from "../src/lib/template-check";
 import { templateLength } from "../src/lib/catalog";
@@ -101,10 +102,10 @@ describe("reading a program", () => {
 
 describe("the shared rules still bite the built-ins", () => {
   test("every built-in passes", () => {
-    for (const t of seedTemplates()) expect(templateProblems(t, seedExercises())).toEqual([]);
+    for (const t of firstPrograms()) expect(templateProblems(t, seedExercises())).toEqual([]);
   });
   test("a built-in broken on purpose fails", () => {
-    const t = must(seedTemplates().find((x) => x.plan.kind === "interval"));
+    const t = must(firstPrograms().find((x) => x.plan.kind === "interval"));
     if (t.plan.kind !== "interval") throw new Error("not an interval");
     expect(templateProblems({ ...t, plan: { ...t.plan, note: "400 m run" } }, seedExercises()).join()).toContain("prescribes a distance");
   });

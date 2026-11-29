@@ -12,7 +12,7 @@ import type { AppData } from "../types";
 import type { Persistence } from "../db/persistence";
 import { createPersistence, persistDiff } from "../db/persistence";
 import { Mark } from "../components/icons";
-import { setLoadedPrograms } from "./programs";
+import { setLoadedExercises, setLoadedPrograms } from "./programs";
 import { errorText as fullErrorText } from "./http";
 
 /**
@@ -87,6 +87,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (programs) setLoadedPrograms(programs);
   }, [programs]);
+  const exercises = data?.exercises;
+  useEffect(() => {
+    if (exercises) setLoadedExercises(exercises);
+  }, [exercises]);
 
   // Open the backend (the Rust store in the app, localStorage in a browser) and
   // load. Re-runs when Retry bumps loadAttempt — a migration can fail
@@ -102,6 +106,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         // Before the first render: code outside React (music, voice lines)
         // looks programs up by id as soon as the app mounts.
         setLoadedPrograms(loaded.programs);
+        setLoadedExercises(loaded.exercises);
         setLoadProblems(problems);
         setData(loaded);
       })

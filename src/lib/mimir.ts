@@ -23,22 +23,27 @@
  * (AppData.mimir) with every message, tool call and result. A turn writes
  * as it goes, so stopping it, or the phone ending it, keeps what was done.
  */
-import type { AppData, Chat, ChatEntry, ChatItem, ChatMessage, Exercise, MusicProfile, Template } from "../types";
+import type { AppData, Chat, ChatEntry, ChatItem, ChatMessage, Exercise, Guide, MotionData, MusicProfile, Template } from "../types";
+import { motionProblems } from "./motion-check";
 import type { MimirSettings, ToolSpec } from "./openrouter";
 import { complete } from "./openrouter";
-import { PROGRAM_PREFIX, templatesWith, withProgram } from "./programs";
+import { PROGRAM_PREFIX, templatesWith, usableExercises as usable, withProgram } from "./programs";
 import { templateProblems } from "./template-check";
-import { exerciseGear, libraryFor } from "./library";
+import { libraryFor } from "./library";
 import { templateLength } from "./catalog";
 import { collapsePRs, formatPR, prKindLabel } from "./prs";
 import { garminSnapshot, matchSessions, typeLabel } from "./garmin";
 import { loadFtp } from "./ride";
 import { loadHrZones } from "./hr";
 import { errorText } from "./http";
-import { uid } from "./store";
+import { uid, upsertExercise } from "./store";
 import { z } from "zod";
 import {
+  CategorySchema,
   GearIdSchema,
+  GuideSchema,
+  MetricSchema,
+  MotionSchema,
   MusicProfileSchema,
   parseAs,
   parseJsonAs,
@@ -151,19 +156,86 @@ export function chatHistory(data: AppData): Chat[] {
 
 /** Exercises Mímir may use: built-in, current, so every one has its own animation. */
 export function usableExercises(data: AppData): Exercise[] {
-  return data.exercises.filter((e) => e.builtIn && !e.deprecated);
+  return usable(data.exercises);
 }
 
 function catalogue(exercises: Exercise[]): string {
   return exercises
     .map((e) => {
-      const gear = exerciseGear(e.id);
+      const gear = libraryFor(e).gear;
       const side = libraryFor(e).side ? " · one-sided" : "";
-      return `${e.id} | ${e.name} | ${e.metric} | ${gear.length ? gear.join(",") : "bodyweight"}${side}`;
+      return `${e.id} | ${e.name} | ${e.metric} | ${gear.length ? gear.join(",") : "bodyweight"}${side}${e.guide ? " · yours" : ""}`;
     })
     .join("\n");
 }
 
+
+/* --------------------------- Creating exercises ---------------------------- */
+
+/**
+ * The example animation the prompt shows: an air squat on the shared
+ * skeleton. scripts/counsel.test.ts keeps it passing motionProblems, so the
+ * model's only example is one the rules accept.
+ */
+export const EXAMPLE_MOTION: MotionData = {
+  dur: 3,
+  knees: [-1, -1],
+  elbows: [1, 1],
+  keys: [
+    { at: 0, hip: [47, 55], lean: 0, feet: [[41, 88], [53, 88]], hands: [[55, 40], [58, 40]] },
+    { at: 0.12, hip: [47, 55], lean: 0, feet: [[41, 88], [53, 88]], hands: [[55, 40], [58, 40]] },
+    { at: 0.48, hip: [39, 72], lean: 22, feet: [[41, 88], [53, 88]], hands: [[60, 50], [63, 50]] },
+    { at: 0.6, hip: [39, 72], lean: 22, feet: [[41, 88], [53, 88]], hands: [[60, 50], [63, 50]] },
+    { at: 1, hip: [47, 55], lean: 0, feet: [[41, 88], [53, 88]], hands: [[55, 40], [58, 40]] },
+  ],
+  props: [],
+};
+
+/** What the model writes for an exercise: everything but its id and the built-in flag. */
+export const ExerciseInputSchema = z.strictObject({
+  name: z.string().trim().min(1).max(40),
+  category: CategorySchema,
+  metric: MetricSchema,
+  muscles: z.array(z.string().min(1)).min(1).max(6),
+  cues: GuideSchema.shape.cues,
+  gear: GuideSchema.shape.gear,
+  side: GuideSchema.shape.side,
+  motion: MotionSchema,
+});
+const ExerciseArgs = z.strictObject({ exercise: z.unknown(), replaces: z.string().min(1).optional() });
+
+function newExerciseId(name: string): string {
+  const slug = name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30) || "exercise";
+  return `ex-mimir-${slug}-${Date.now().toString(36)}`;
+}
+
+/**
+ * The model's exercise, read strictly and its animation checked, or every
+ * problem with it; nothing is saved either way. Only an exercise Mímir
+ * created can be replaced, and never with another metric: its sets are
+ * logged in that metric. A built-in is corrected by a new exercise.
+ */
+// Spec: MIM-7, MIM-8
+export function checkedExercise(data: AppData, raw: unknown, replaces?: string): { exercise: Exercise } | { problems: string[] } {
+  const read = parseAs(ExerciseInputSchema, raw, "exercise");
+  if (!read.ok) return { problems: read.problems };
+  const x = read.value;
+  const old = replaces === undefined ? undefined : data.exercises.find((e) => e.id === replaces);
+  if (replaces !== undefined) {
+    if (!old) return { problems: [`replaces: no exercise "${replaces}"`] };
+    if (old.builtIn || !old.guide) return { problems: [`replaces: "${old.name}" is not one you created; create a new exercise instead`] };
+    if (old.metric !== x.metric) return { problems: [`metric: "${old.name}" is logged as ${old.metric}; keep it, or create a new exercise`] };
+  }
+  const taken = data.exercises.find((e) => e.id !== replaces && e.deprecated !== true && e.name.trim().toLowerCase() === x.name.trim().toLowerCase());
+  if (taken) return { problems: [`name: "${x.name}" is taken by ${taken.id}; use it, or pick another name`] };
+  const problems = motionProblems(x.motion).map((m) => `exercise.${m}`);
+  if (x.side !== undefined && x.metric !== "time") problems.push("side: only a held pose (metric time) is one-sided");
+  if (problems.length > 0) return { problems };
+  const guide: Guide = { cues: x.cues, gear: x.gear, motion: x.motion, ...(x.side !== undefined ? { side: x.side } : {}) };
+  return {
+    exercise: { id: replaces ?? newExerciseId(x.name), name: x.name.trim(), category: x.category, metric: x.metric, muscles: x.muscles, builtIn: false, guide },
+  };
+}
 
 /* ------------------------------ The prompt -------------------------------- */
 
@@ -190,7 +262,7 @@ You are an AI, the model ${model} on OpenRouter. Never claim to be a person; ask
 
 It is now ${nowLine(now)}.
 
-THE DATA. The owner's training log (the Saga): finished sessions with their sets (kg, reps, seconds, metres, RPE) and heart rate. Personal records per exercise. The workout library (the Hunt): built-in workouts and the programs you saved with the owner. Garmin readiness (sleep, HRV, Body Battery, resting HR), watch activities, FTP (${loadFtp()} W now) and heart-rate zones. Read it with the read tools; they cannot change anything.
+THE DATA. The owner's training log (the Saga): finished sessions with their sets (kg, reps, seconds, metres, RPE) and heart rate. Personal records per exercise. The workout library (the Hunt): every workout is one of the owner's programs (the ones that used to ship with the app included), and you write and edit all of them. The exercise catalogue: the app's own exercises and the ones you created. Garmin readiness (sleep, HRV, Body Battery, resting HR), watch activities, FTP (${loadFtp()} W now) and heart-rate zones. Read it with the read tools; they cannot change anything.
 
 You do two things.
 
@@ -201,13 +273,16 @@ You do two things.
 
 2. RECOMMEND. When asked what to do (today, this week), look at the facts first: get_history, get_records, get_readiness, list_workouts. Weigh recent load, what has been neglected, sleep/HRV/Body Battery, and progress. Recommend with recommend_workout (a card that opens the workout). Prefer the library's workouts; propose a new program only when nothing fits. Name the numbers from the history that drove the choice.
 
-You change the app only through save_program and open; never by any other means. open shows the owner a screen or a workout, when they ask to see it.
+You change the app only through save_program, create_exercise and open; never by any other means. open shows the owner a screen or a workout, when they ask to see it.
+
+NEW EXERCISES. When a program needs a movement the catalogue does not have (a SkiErg, say), create it with create_exercise, after the owner asked for it or agreed: its name, category, metric, muscles, up to four short cues, the gear it needs, and an animation you author. Use the new id in programs in a later step, after create_exercise answered. Never use a near miss (Air Boxing for a SkiErg); create the right one. To fix one you created, pass its id as replaces (same metric). The app's own exercises cannot be changed.
+THE ANIMATION. A stage of 100 × 100, x to the right, y down; the ground line is y=90 and feet and hands that touch the ground stand at y=88. The figure faces right. One skeleton: torso 23 (from the hip up, tilted by lean in degrees: 0 upright, 90 lying face down to the right, negative leaning back), arms 12+12 from the shoulder, legs 17+17 from the hip. You give key poses; the app eases between them and solves elbows and knees. Each key: {at (0..1 of the loop), hip [x,y], lean, feet [[far],[near]], hands [[far],[near]], headLean?, spine?, legProjection?}. The far limbs are drawn lighter behind. knees and elbows ([far, near], each 1 or -1) say which way each joint bends for the whole loop: with a limb pointing down, -1 puts the joint forward (right); pointing up, 1 does. Rules, checked before anything is saved: the first key at 0, the last at 1 and equal to the first (a seamless loop, recovery included); every hand within 24 of the shoulder and every foot within 34 of the hip in every frame; everything within 2..98 on the stage and nothing below y=90; supporting hands and feet stay planted; no joint snaps between frames (add a key in between). dur is seconds per loop. props draw what the figure works with, the same in every frame: {"kind":"bar"} (a barbell at the near hand), {"kind":"ball"}, {"kind":"kettlebell"}, {"kind":"cable","anchor":[x,y]} (a handle line from each hand to the anchor: an erg, a pulley), {"kind":"line","from":[x,y],"to":[x,y]} (a fixed part of a machine). An air squat that passes the rules: ${JSON.stringify(EXAMPLE_MOTION)}
 
 Name the chat with name_chat once its topic is clear: two to five words.
 
 Style: short, direct, like a good coach between sets. Markdown is rendered (short lists, bold, a small table when it helps); no long essays. Metric units only (kg, m, km). Program names, schemes and stage labels are labels, not prose: "4 rounds · 8 stations · 40 s work / 20 s rest", "100 push-ups". You have at most ${MAX_STEPS} tool calls per answer.
 
-PROGRAMS. Use only exercise ids from the catalogue below; nothing else exists on the device, and every listed one has its own animation and cues. A program is {name, description, level, plan, music?, gear?}. The plan is exactly ONE of these, chosen by "kind":
+PROGRAMS. Use only exercise ids from the catalogue below (and ones you create); every listed one has its own animation and cues. A program is {name, description, level, plan, music?, gear?}. The plan is exactly ONE of these, chosen by "kind":
 
 - {"kind": "interval", stations: [exercise ids in order], work, rest, rounds, note?}: a guided circuit, whole seconds (work 5-600, rest 0-600, rounds 1-50, at most 200 station-steps, at most 2 h). Each station is timed work: only time-friendly exercises, no reps, no distances.
 - {"kind": "emom", minute (usually 60), rounds, stations: [{exerciseId, reps: [one whole count per round] OR seconds: [one per round, under the minute], perSide?: "leg"|"arm" (reps then even), focus?: "what it trains"}], warmup?: [{exerciseId, seconds}] run back to back first (total a multiple of 20 s), note?}. Reps only for reps/weight_reps exercises, seconds only for time exercises. Never a range.
@@ -220,7 +295,7 @@ Interval, EMOM and flow schemes are written by the app from the numbers; give th
 
 name: short, title case. description: one or two sentences, what and why. level: beginner | intermediate | advanced. Optional gear {extra?: gear ids no exercise implies, detail?: {gearId: "24/16 kg"}} for gear the workout uses; gear ids: ${GearIdSchema.options.join(", ")}. Optional music {energy?: 1 low | 2 mid | 3 peak (mobility 1, default 3), style?: genre tags for its own battle track, theme?: one line of mood, set?: ${SetIdSchema.options.join(" | ")}}.
 
-To change one of the owner's saved programs (ids starting "${PROGRAM_PREFIX}"), pass its id as replaces.
+Every workout in the Hunt is one of the owner's programs, and you can change any of them (the ones that used to ship built in, like Varg 18 or Murph, included): get_program first, change what was asked and nothing else, then save_program with its id as replaces. The id stays, so its history stays with it. Omitted music fields keep the program's own; its branch is kept.
 
 EXERCISE CATALOGUE (id | name | metric | gear | one-sided):
 ${catalogue(usableExercises(data))}`;
@@ -269,8 +344,16 @@ const TOOLS: ToolSpec[] = [
     type: "function",
     function: {
       name: "list_workouts",
-      description: "Every workout in the library (built-ins and the owner's saved programs): id, name, kind, level, length, exercises, scheme; the owner's programs in full.",
+      description: "Every program in the Hunt: id, name, kind, level, length, number of exercises, scheme. get_program gives one in full.",
       parameters: { type: "object", properties: {} },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "get_program",
+      description: "One program in full, in the shape save_program takes it: read it before changing it.",
+      parameters: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
     },
   },
   {
@@ -287,6 +370,21 @@ const TOOLS: ToolSpec[] = [
       name: "propose_program",
       description: "A program that is your own idea: check it against the app's rules. Returns the problems to fix, or shows the owner a card with Save.",
       parameters: PROGRAM_PARAMS,
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "create_exercise",
+      description: "Create an exercise the catalogue lacks, with its animation, after the owner asked or agreed; or fix one you created (replaces). Returns the problems to fix, or its id.",
+      parameters: {
+        type: "object",
+        properties: {
+          exercise: { type: "object", description: "{name, category, metric, muscles, cues, gear, side?, motion}, as in the instructions." },
+          replaces: { type: "string", description: "Id of an exercise you created that this fixes." },
+        },
+        required: ["exercise"],
+      },
     },
   },
   {
@@ -329,6 +427,7 @@ const TOOLS: ToolSpec[] = [
 const NoArgs = z.strictObject({});
 const HistoryArgs = z.strictObject({ days: z.int().min(1).max(3650).optional() });
 const ProgramArgs = z.strictObject({ program: z.unknown(), replaces: z.string().min(1).optional() });
+const ProgramIdArgs = z.strictObject({ id: z.string().min(1) });
 const RecommendArgs = z.strictObject({ templateId: z.string().min(1), why: z.string() });
 const OpenArgs = z.union([z.strictObject({ screen: z.enum(SCREENS) }), z.strictObject({ workoutId: z.string().min(1) })]);
 const NameArgs = z.strictObject({ title: z.string().trim().min(1).max(60) });
@@ -404,7 +503,6 @@ function getReadiness(): string {
 }
 
 function listWorkouts(data: AppData): string {
-  const saved = new Set(data.programs.map((p) => p.id));
   return JSON.stringify(
     templatesWith(data.programs).map((t) => {
       const len = templateLength(t);
@@ -416,10 +514,17 @@ function listWorkouts(data: AppData): string {
         minutes: len ? Math.round(len.seconds / 60) : undefined,
         scheme: schemeOf(t.plan),
         exercises: templateExerciseIds(t).length,
-        ...(saved.has(t.id) ? { owners: true, program: t } : {}),
       };
     }),
   );
+}
+
+/** One program in full, in the shape save_program takes it back. */
+function getProgram(data: AppData, args: z.infer<typeof ProgramIdArgs>): string {
+  const t = templatesWith(data.programs).find((x) => x.id === args.id);
+  if (!t) return JSON.stringify({ ok: false, problem: `no program with id "${args.id}"; call list_workouts` });
+  const music = { energy: t.music.energy, style: t.music.style, theme: t.music.theme, set: t.music.set };
+  return JSON.stringify({ id: t.id, program: { name: t.name, description: t.description, level: t.level, plan: t.plan, music, ...(t.gear ? { gear: t.gear } : {}) } });
 }
 
 /* ------------------------ Reading the model's program ---------------------- */
@@ -447,20 +552,29 @@ export const ProgramInputSchema = z.strictObject({
 });
 
 /** The model's program as a Template, or the problems with it. */
-export function readProgram(raw: unknown, id: string): { template?: Template; problems: string[] } {
+/**
+ * The model's program as a Template, or the problems with it. Replacing a
+ * program (`base`) keeps what the model does not write: its branch, and the
+ * music profile the given music fields change.
+ */
+export function readProgram(raw: unknown, id: string, base?: Template): { template?: Template; problems: string[] } {
   const parsed = typeof raw === "string" ? parseJsonAs(ProgramInputSchema, raw, "program") : parseAs(ProgramInputSchema, raw, "program");
   if (!parsed.ok) return { problems: parsed.problems };
   const p = parsed.value;
   const flow = p.plan.kind === "flow";
-  const music: MusicProfile = {
-    bpm: flow ? 70 : 140,
-    style: p.music?.style ?? (flow ? "calm ambient, soft pads, slow and spacious, no vocals" : "hard electronic, heavy drums, dark synth bass, no vocals"),
-    theme: p.music?.theme ?? p.description,
-  };
-  const energy = p.music?.energy ?? (flow ? 1 : undefined);
+  const music: MusicProfile = base
+    ? { ...base.music }
+    : {
+        bpm: flow ? 70 : 140,
+        style: flow ? "calm ambient, soft pads, slow and spacious, no vocals" : "hard electronic, heavy drums, dark synth bass, no vocals",
+        theme: p.description,
+      };
+  if (p.music?.style !== undefined) music.style = p.music.style;
+  if (p.music?.theme !== undefined) music.theme = p.music.theme;
+  const energy = p.music?.energy ?? (base || !flow ? undefined : 1);
   if (energy !== undefined) music.energy = energy;
   if (p.music?.set !== undefined) music.set = p.music.set;
-  const template: Template = { id, name: p.name, branch: "Mímir", description: p.description, level: p.level, plan: p.plan, music };
+  const template: Template = { id, name: p.name, branch: base?.branch ?? "Mímir", description: p.description, level: p.level, plan: p.plan, music };
   if (p.gear !== undefined) template.gear = p.gear;
   return { template, problems: [] };
 }
@@ -478,11 +592,13 @@ function newProgramId(name: string): string {
 /** A program read and checked, or every problem with it; nothing is saved either way. */
 function checkedProgram(data: AppData, args: z.infer<typeof ProgramArgs>): { template: Template } | { problems: string[] } {
   const replaces = args.replaces;
-  if (replaces !== undefined && !data.programs.some((p) => p.id === replaces)) {
-    return { problems: [`replaces: "${replaces}" is not one of the owner's saved programs`] };
+  const base = replaces === undefined ? undefined : data.programs.find((p) => p.id === replaces)?.template;
+  if (replaces !== undefined && base === undefined) {
+    return { problems: [`replaces: "${replaces}" is not one of the owner's programs; call list_workouts`] };
   }
   const named = parseAs(z.object({ name: z.string() }), args.program, "program");
-  const read = readProgram(args.program, replaces ?? newProgramId(named.ok ? named.value.name : "program"));
+  // Spec: MIM-6
+  const read = readProgram(args.program, replaces ?? newProgramId(named.ok ? named.value.name : "program"), base);
   const template = read.template;
   // Spec: MIM-3
   const problems = template ? templateProblems(template, usableExercises(data)) : read.problems;
@@ -536,6 +652,10 @@ function queryLabel(name: string, json: string): string | null {
     case "get_records": return "Read the records";
     case "get_readiness": return "Read the watch";
     case "list_workouts": return "Read the Hunt";
+    case "get_program": {
+      const a = parseJsonAs(ProgramIdArgs, json);
+      return `Read ${a.ok ? a.value.id : "a program"}`;
+    }
     default: return null;
   }
 }
@@ -553,6 +673,7 @@ function runTool(ctx: TurnContext, name: string, json: string, emit: (item: Chat
     case "get_records": return with_(NoArgs, () => getRecords(data));
     case "get_readiness": return with_(NoArgs, () => getReadiness());
     case "list_workouts": return with_(NoArgs, () => listWorkouts(data));
+    case "get_program": return with_(ProgramIdArgs, (a) => getProgram(data, a));
     case "save_program":
       return with_(ProgramArgs, (a) => {
         const saved = saveProgramAction(data, a, now);
@@ -579,6 +700,16 @@ function runTool(ctx: TurnContext, name: string, json: string, emit: (item: Chat
           scheme: schemeOf(template.plan),
           minutes: len ? Math.round(len.seconds / 60) : undefined,
         });
+      });
+    // Spec: MIM-7, MIM-8
+    case "create_exercise":
+      return with_(ExerciseArgs, (a) => {
+        const checked = checkedExercise(data, a.exercise, a.replaces);
+        if ("problems" in checked) return JSON.stringify({ ok: false, saved: false, problems: checked.problems });
+        const ex = checked.exercise;
+        ctx.update((d) => upsertExercise(d, ex));
+        emit({ kind: "exercise", exerciseId: ex.id });
+        return JSON.stringify({ ok: true, saved: true, id: ex.id });
       });
     case "recommend_workout":
       return with_(RecommendArgs, (a) => {
@@ -617,7 +748,19 @@ function runTool(ctx: TurnContext, name: string, json: string, emit: (item: Chat
  * Throws on a gateway failure; the caller shows it in red.
  */
 // Spec: counsel.CHT-1, counsel.AGT-2, counsel.AGT-3, counsel.AGT-6
-export async function runTurn(ctx: TurnContext, text?: string): Promise<void> {
+export async function runTurn(outer: TurnContext, text?: string): Promise<void> {
+  // What this answer changed is visible to its next tool at once (an exercise
+  // it just created, a program it just saved): the app's own copy of the data
+  // catches up a render later. Each step starts again from the app's copy.
+  let local: AppData | null = null;
+  const ctx: TurnContext = {
+    ...outer,
+    read: () => local ?? outer.read(),
+    update: (fn) => {
+      local = fn(local ?? outer.read());
+      outer.update(fn);
+    },
+  };
   const { chatId } = ctx;
   // The history as it stands, kept here as well: the store's copy lags a render behind.
   const history = chatMessages(ctx.read(), chatId);
@@ -627,6 +770,7 @@ export async function runTurn(ctx: TurnContext, text?: string): Promise<void> {
   }
   let calls = 0;
   for (;;) {
+    local = null;
     const limit = calls >= MAX_STEPS;
     const system: ChatMessage = { role: "system", content: systemPrompt(ctx.read(), ctx.settings.model) };
     const note: ChatMessage[] = limit
@@ -702,7 +846,9 @@ export const TOOL_LABEL: Readonly<Partial<Record<string, string>>> = {
   get_records: "Reading records",
   get_readiness: "Reading the watch",
   list_workouts: "Reading the library",
+  get_program: "Reading a program",
   save_program: "Saving program",
+  create_exercise: "Creating exercise",
   propose_program: "Checking program",
   recommend_workout: "Picking",
   open: "Opening",

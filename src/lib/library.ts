@@ -3,13 +3,13 @@
  * exercise, plus concise form cues. Custom exercises fall back to an
  * archetype for their category.
  */
-import type { AnimKey } from "../components/ExerciseAnim";
+import type { Anim } from "../components/ExerciseAnim";
 import type { Category, Exercise } from "../types";
 import { EX } from "./seed";
 import type { GearId } from "./gear";
 
 interface LibraryEntry {
-  anim: AnimKey;
+  anim: Anim;
   /** What the exercise needs to hand ([] = nothing). Workout kit lists are built from it. */
   gear: readonly GearId[];
   cues: string[];
@@ -747,12 +747,18 @@ const CATEGORY_FALLBACK: Record<Category, LibraryEntry> = {
 };
 
 /** An exercise's declared gear; [] for one with no entry (check:content forbids that for built-ins). */
-export function exerciseGear(exerciseId: string): readonly GearId[] {
-  return LIB[exerciseId]?.gear ?? [];
+/** What the exercise needs to hand: a built-in's library entry, or the guide of one Mímir created. */
+export function exerciseGear(exerciseId: string, exercises: readonly Exercise[] = []): readonly GearId[] {
+  return LIB[exerciseId]?.gear ?? exercises.find((e) => e.id === exerciseId)?.guide?.gear ?? [];
 }
 
+/** A built-in's own entry; an exercise Mímir created, its guide; one logged by hand, its category's. */
 export function libraryFor(ex: Exercise): LibraryEntry {
-  return LIB[ex.id] ?? CATEGORY_FALLBACK[ex.category];
+  const own = LIB[ex.id];
+  if (own) return own;
+  const g = ex.guide;
+  if (g) return { anim: g.motion, gear: g.gear, cues: g.cues, ...(g.side ? { side: g.side } : {}) };
+  return CATEGORY_FALLBACK[ex.category];
 }
 
 /**

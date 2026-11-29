@@ -39,7 +39,8 @@ export function readSnapshot(raw: unknown): Loaded {
   const s = snap.value;
   const problems = [...s.problems];
   const data: AppData = {
-    version: 1,
+    // The Rust store's migrations already did what the blob's versions do.
+    version: 2,
     exercises: each(s.exercises, ExerciseSchema, "exercises", problems),
     sessions: each(s.sessions, SessionSchema, "sessions", problems),
     prs: each(s.prs, PersonalRecordSchema, "prs", problems),
@@ -58,6 +59,7 @@ export function readSnapshot(raw: unknown): Loaded {
  * are optional: blobs written before Mímir have neither.
  */
 const DataBlobSchema = z.object({
+  version: z.int().optional(),
   exercises: z.array(z.unknown()),
   sessions: z.array(z.unknown()),
   prs: z.array(z.unknown()),
@@ -83,7 +85,7 @@ export function readDataBlob(raw: unknown): Loaded {
   const b = blob.value;
   const problems: string[] = [];
   const data: AppData = {
-    version: 1,
+    version: b.version ?? 1,
     exercises: each(b.exercises, ExerciseSchema, "exercises", problems),
     sessions: each(b.sessions, SessionSchema, "sessions", problems),
     prs: each(b.prs, PersonalRecordSchema, "prs", problems),

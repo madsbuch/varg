@@ -1,51 +1,63 @@
 /**
- * Programs Mímir (the in-app trainer, mimir.ts) wrote with the owner, kept
- * in the training database beside the sessions (AppData.programs, the Rust
- * store's `programs` table).
+ * Programs: every workout in the Hunt, kept in the training database beside
+ * the sessions (AppData.programs, the Rust store's `programs` table). The
+ * ones that used to ship built in were moved there once
+ * (src/db/first-programs.ts); from then on only Mímir writes programs, and
+ * it can edit any of them (Spec: MIM-5, MIM-6).
  *
- * They are ordinary `Template`s and run in the same players. Mímir may only
- * use built-in exercises (each has its own animation and cues) and every
- * program passes `templateProblems` — the same rules check:content holds the
- * built-ins to — before it can be saved, and again before it starts.
+ * Every program passes `templateProblems` before it is saved, and again
+ * before it starts, against the exercises it may use (`usableExercises`).
  *
  * React code reads them from AppData. Code outside React that looks a
  * template up by id (music, voice lines) reads the copy the AppProvider
  * keeps here, set before the first render and after every change.
  */
-import type { AppData, SavedProgram, Template } from "../types";
-import { seedTemplates } from "./seed";
+import type { AppData, Exercise, SavedProgram, Template } from "../types";
 
-/** Every Mímir program id starts with this; built-ins never do (check:content). */
+/** A program Mímir creates gets an id starting with this. Ids never change once given. */
 export const PROGRAM_PREFIX = "mimir-";
 
 let loaded: readonly SavedProgram[] = [];
+let loadedExercises: readonly Exercise[] = [];
 
 export function setLoadedPrograms(programs: readonly SavedProgram[]): void {
   loaded = programs;
 }
 
-export function isProgram(id: string): boolean {
-  return id.startsWith(PROGRAM_PREFIX);
+/** Every exercise on the phone, the ones Mímir created included, for code outside React (voice lines). */
+export function setLoadedExercises(exercises: readonly Exercise[]): void {
+  loadedExercises = exercises;
 }
 
-/** The built-ins, then the given programs. A fresh array the caller may sort. */
+export function allExercises(): readonly Exercise[] {
+  return loadedExercises;
+}
+
+/** The given programs' templates. A fresh array the caller may sort. */
 export function templatesWith(programs: readonly SavedProgram[]): Template[] {
-  return [...seedTemplates(), ...programs.map((p) => p.template)];
+  return programs.map((p) => p.template);
 }
 
-/** Every template, built-in or saved. Outside React; in React use `templatesWith(data.programs)`. */
+/** Every program. Outside React; in React use `templatesWith(data.programs)`. */
 export function allTemplates(): Template[] {
   return templatesWith(loaded);
 }
 
 export function templateById(id: string | undefined): Template | undefined {
   if (id === undefined) return undefined;
-  return seedTemplates().find((t) => t.id === id) ?? loaded.find((p) => p.id === id)?.template;
+  return loaded.find((p) => p.id === id)?.template;
+}
+
+/**
+ * The exercises a program may use: current ones with their own animation,
+ * the built-ins and those Mímir created with an animation of its own.
+ */
+export function usableExercises(exercises: readonly Exercise[]): Exercise[] {
+  return exercises.filter((e) => e.deprecated !== true && (e.builtIn || e.guide !== undefined));
 }
 
 /** Save a new program, or replace the one with the same id. */
 export function withProgram(data: AppData, template: Template, savedAt: string): AppData {
-  if (!isProgram(template.id)) throw new Error(`Program ids start with "${PROGRAM_PREFIX}"`);
   const rest = data.programs.filter((p) => p.id !== template.id);
   return { ...data, programs: [...rest, { id: template.id, template, savedAt }] };
 }

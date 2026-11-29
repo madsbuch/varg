@@ -72,6 +72,87 @@ pub struct Exercise {
     pub metric: Metric,
     pub muscles: Vec<String>,
     pub built_in: bool,
+    /// An exercise Mímir created: its animation, cues and gear (GuideSchema).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub guide: Option<Guide>,
+}
+
+/// Which way a two-bone limb bends, one branch for a whole loop: 1 or -1 (BendSchema).
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(try_from = "i8", into = "i8")]
+pub enum Bend {
+    Positive,
+    Negative,
+}
+
+impl TryFrom<i8> for Bend {
+    type Error = String;
+    fn try_from(n: i8) -> Result<Self, Self::Error> {
+        match n {
+            1 => Ok(Bend::Positive),
+            -1 => Ok(Bend::Negative),
+            other => Err(format!("a bend is 1 or -1, not {other}")),
+        }
+    }
+}
+
+impl From<Bend> for i8 {
+    fn from(b: Bend) -> i8 {
+        match b {
+            Bend::Positive => 1,
+            Bend::Negative => -1,
+        }
+    }
+}
+
+/// One key pose of an authored animation (MotionKeySchema). Feet and hands are [far, near].
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MotionKey {
+    pub at: f64,
+    pub hip: [f64; 2],
+    pub lean: f64,
+    pub feet: [[f64; 2]; 2],
+    pub hands: [[f64; 2]; 2],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub head_lean: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spine: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub leg_projection: Option<f64>,
+}
+
+/// What the figure holds or works with (MotionPropSchema).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
+pub enum MotionProp {
+    Bar,
+    Ball,
+    Kettlebell,
+    Cable { anchor: [f64; 2] },
+    Line { from: [f64; 2], to: [f64; 2] },
+}
+
+/// An animation Mímir authored (MotionSchema).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Motion {
+    pub dur: f64,
+    pub knees: [Bend; 2],
+    pub elbows: [Bend; 2],
+    pub keys: Vec<MotionKey>,
+    pub props: Vec<MotionProp>,
+}
+
+/// The animation, cues and gear of an exercise Mímir created (GuideSchema).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Guide {
+    pub cues: Vec<String>,
+    pub gear: Vec<GearId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub side: Option<Side>,
+    pub motion: Motion,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -431,6 +512,10 @@ pub enum ChatItem {
     Pick {
         template_id: String,
         why: String,
+    },
+    /// An exercise Mímir created or changed (Spec: MIM-7).
+    Exercise {
+        exercise_id: String,
     },
     /// Something Mímir read with a tool, as a label (Spec: counsel.CHT-4).
     Query {

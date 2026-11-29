@@ -31,7 +31,7 @@ import {
 import type { Clock, Step, StepKind, WodConfig } from "../lib/wod";
 import { libraryFor } from "../lib/library";
 import { useBackHandler } from "../lib/back";
-import type { AnimKey } from "./ExerciseAnim";
+import type { Anim } from "./ExerciseAnim";
 import { cueFinish, cueRest, cueTick, cueWork, unlockAudio } from "../lib/beep";
 import { loadVoiceOn, saveVoiceOn, speak } from "../lib/voice";
 import { cueLine, playClip, prepareClips, restLine, stepLines, voiceConfigured } from "../lib/voice-clips";
@@ -60,7 +60,7 @@ function stepTitle(step: Step, flow = false): string {
   return step.side ? `${name} · ${step.side}` : name;
 }
 
-function stepAnim(step: Step, flow = false): AnimKey {
+function stepAnim(step: Step, flow = false): Anim {
   if (showsPose(step, flow) && step.exercise) return libraryFor(step.exercise).anim;
   return "rest";
 }

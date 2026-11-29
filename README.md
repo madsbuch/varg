@@ -22,28 +22,27 @@ Built with **Tauri 2 · Bun · TypeScript · React**, targeting **Android**.
 
 Varg has no in-app workout builder, and that is on purpose. New training
 programs are **described in prose and written by an AI agent**, either
-**Mímir**, the trainer in the app, or a coding agent adding it to the codebase
-and shipping it as a build:
+**Mímir**, the trainer in the app:
 
 > "20 sec situps, cardio, pushups, cardio, backlifts… 10 seconds of rest
 > between each, 3 rounds. Cardio alternates between running on the spot and
 > air boxing."
 
-becomes a `Template` in [`src/lib/seed.ts`](src/lib/seed.ts), along with any
-new exercises, stick-figure animations and form cues it needs. The phone stays
-a training tool with a start button, not a spreadsheet you fill in between
-sets — and the messy work of turning an idea into a correct, animated,
-correctly-timed program happens where it can be reviewed, tested in CI, and
-kept in version control.
+becomes a program in the Hunt, along with any new exercise it needs, with a
+stick-figure animation and form cues Mímir authors. The phone stays a training
+tool with a start button, not a spreadsheet you fill in between sets: every
+program and every animation is held to the same rules before it is saved.
 
 **Mímir** (the Mímir tab) is the in-app agent. Tell it the workout, or ask it
 to design one, and it builds the program from the built-in exercises, checks
-it against the same rules the build holds built-ins to, and shows it with a
-Save button; saved programs sit in the Hunt beside the built-ins. Ask it what
+it against the template rules and saves it, or shows its own ideas with a
+Save button. Every workout in the Hunt is one of your programs, the ones that
+came with the app included, and Mímir can change any of them. Ask it what
 to train and it reads your sessions, records and Garmin readiness and points
 at a workout. It thinks through [OpenRouter](https://openrouter.ai): the key
-and the model are set in Skipan → Mímir. A program that needs a new exercise
-(and so a new animation) is still a code change.
+and the model are set in Skipan → Mímir. When a program needs an exercise the
+app doesn't have (a SkiErg, say), Mímir creates it, animation and cues
+included.
 
 Adding a program in code, the guardrails around it, and the animation
 conventions are documented in [CLAUDE.md](CLAUDE.md).
@@ -54,8 +53,8 @@ conventions are documented in [CLAUDE.md](CLAUDE.md).
 
 - **Personal records** — auto-detected from every session (estimated 1RM via
   Epley, top weight, max reps, best hold, longest distance) plus manual entry.
-- **Workout library** — pick a template and go. Programs are authored in
-  code; the app has no program, interval or empty-workout builder. Ships with a Træn med
+- **Workout library** — pick a program and go. Programs are written by Mímir;
+  the app has no program, interval or empty-workout builder. Starts with a Træn med
   Forsvaret-inspired section (Grundtræning, Feltmarch, Kredsløbstræning)
   plus Murph, ACFT, USMC PFT, Navy PRT, Cindy, DT, Chad 1000x, the CrossFit
   benchmarks Fran, Helen, Jackie, Karen, Kelly and Annie (each with a scaled

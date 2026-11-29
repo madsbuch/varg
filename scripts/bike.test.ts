@@ -3,12 +3,16 @@ import { parseIndoorBikeData, parsePowerMeasurement, RideMeter } from "../src/li
 import type { BikePacket } from "../src/lib/bike";
 import { bestRide, FREE_RIDE, musicPlan, recordedRide, RideRun, rideLeft, rideLine, rideSchedule, targetWatts, zoneOf } from "../src/lib/ride";
 import type { RideConfig } from "../src/lib/ride";
-import { seedTemplates } from "../src/lib/seed";
+import { firstPrograms } from "../src/db/first-programs";
 import { songFor } from "../src/components/adaptive-track";
+import { setLoadedPrograms } from "../src/lib/programs";
 import { allVoiceLines } from "../src/lib/voice-clips";
 import { must } from "./must";
 import type { RideSegment } from "../src/types";
 import { rideOf } from "../src/lib/plan";
+
+// The voice lines are derived from the programs on the phone: these tests use the first ones.
+setLoadedPrograms(firstPrograms().map((template) => ({ id: template.id, template, savedAt: "t" })));
 
 // FTMS Indoor Bike Data: flags 0x0144 (speed present since bit 0 is clear,
 // cadence, power, energy), 26.00 km/h, 90 rpm, 250 W, 123 kcal total.
@@ -175,7 +179,7 @@ describe("rides", () => {
 
   test("every ride segment's spoken line is generated in the workout voice", () => {
     const lines = new Set(allVoiceLines().map((l) => `${l.role}|${l.text}`));
-    for (const t of seedTemplates()) {
+    for (const t of firstPrograms()) {
       rideOf(t)?.segments.forEach((s, i) => { expect(lines.has(`workout|${rideLine(s, i === 0)}`)).toBe(true); });
     }
     expect(rideLine({ label: "Zone 2", ftp: [56, 75], seconds: 2400 }, true)).toBe("First: Zone 2, 40 minutes");
@@ -238,7 +242,7 @@ describe("rides", () => {
 
 
 describe("adaptive music plan", () => {
-  const adaptive = seedTemplates().find((t) => t.id === "tpl-ride-sit-stand-accelerate");
+  const adaptive = firstPrograms().find((t) => t.id === "tpl-ride-sit-stand-accelerate");
   const segs = (adaptive && rideOf(adaptive)?.segments) ?? [];
 
   test("books every stretch ahead, numbered per intensity for the rotation", () => {
@@ -277,7 +281,7 @@ describe("adaptive music plan", () => {
   });
 
   test("a ride without intensities has no music plan", () => {
-    const found = seedTemplates().find((t) => t.id === "tpl-ride-tabata");
+    const found = firstPrograms().find((t) => t.id === "tpl-ride-tabata");
     const tabata = (found && rideOf(found)?.segments) ?? [];
     expect(musicPlan(tabata, 0, 0, 0, false).blocks).toEqual([]);
   });

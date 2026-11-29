@@ -84,7 +84,8 @@ describe("the music choice per workout", () => {
 
 const { clearMixChoice, loadDefaultChoice, loadOwnChoice, saveDefaultChoice } = await import("../src/lib/music-choice");
 const { BAR_GRID_S, CHUNK_S, mainEnergy, openSections, sectionsPlan, templateSections, wodSections, workoutMix } = await import("../src/lib/workout-music");
-const { seedExercises, seedTemplates } = await import("../src/lib/seed");
+const { seedExercises } = await import("../src/lib/seed");
+const { firstPrograms } = await import("../src/db/first-programs");
 const { buildSteps, configForTemplate } = await import("../src/lib/wod");
 
 describe("the default and per-workout music", () => {
@@ -121,7 +122,7 @@ describe("the default and per-workout music", () => {
 
 describe("music that follows the workout's shape", () => {
   const exById = new Map(seedExercises().map((e) => [e.id, e]));
-  const tpl = (id: string) => must(seedTemplates().find((t) => t.id === id));
+  const tpl = (id: string) => must(firstPrograms().find((t) => t.id === id));
   const guided = (id: string) => {
     const cfg = configForTemplate(tpl(id), exById);
     if (typeof cfg === "string") throw new Error(cfg);

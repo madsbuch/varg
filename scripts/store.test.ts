@@ -17,7 +17,8 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import { seedExercises, seedTemplates } from "../src/lib/seed";
+import { seedExercises } from "../src/lib/seed";
+import { firstPrograms } from "../src/db/first-programs";
 import {
   CategorySchema,
   ChatItemSchema,
@@ -36,7 +37,7 @@ import {
 } from "../src/lib/schema";
 import { chatRowWire, chatWire, exerciseWire, programWire, prWire, sessionWire } from "../src/db/rust";
 import { readDataBlob, readSnapshot } from "../src/db/read";
-import type { Chat, ChatItem, ChatMessage, Session } from "../src/types";
+import type { Chat, ChatItem, ChatMessage, Exercise, Session } from "../src/types";
 import { must } from "./must";
 
 /** A value as it comes back from JSON: undefined fields gone. */
@@ -56,7 +57,7 @@ function pinned(name: string, value: unknown): void {
 
 describe("templates as stored", () => {
   test("every built-in round-trips through the schema", () => {
-    for (const t of seedTemplates()) {
+    for (const t of firstPrograms()) {
       const back = parseAs(TemplateSchema, json(t), t.id);
       expect(back.ok ? [] : back.problems).toEqual([]);
       if (back.ok) expect(json(back.value)).toEqual(json(t));
@@ -64,7 +65,7 @@ describe("templates as stored", () => {
   });
 
   test("a coerced, unknown or extra value is refused, with its path", () => {
-    const first = must(seedTemplates()[0]);
+    const first = must(firstPrograms()[0]);
     const raw = json(first);
     const bad = typeof raw === "object" && raw !== null ? { ...raw, level: "expert", interval: { work: 20 } } : raw;
     const r = parseAs(TemplateSchema, bad, "t");
@@ -84,13 +85,14 @@ const session: Session = {
   heartRate: { avg: 142, max: 171, every: 5, trace: [120, 150] },
   entries: [{ id: "e1", exerciseId: "ex-push-up", sets: [{ id: "w1", reps: 20, done: true }, { id: "w2", weight: 60, reps: 5, rpe: 8, done: false }] }],
 };
-const emomTpl = must(seedTemplates().find((t) => t.plan.kind === "emom"));
+const emomTpl = must(firstPrograms().find((t) => t.plan.kind === "emom"));
 const items: ChatItem[] = [
   { kind: "user", text: "Build me a circuit" },
   { kind: "mimir", text: "Building it." },
   { kind: "error", text: "Stopped after 10 steps" },
   { kind: "pick", templateId: "tpl-varg-18", why: "Fresh legs." },
   { kind: "query", tool: "get_history", label: "Read the Saga · 42 days" },
+  { kind: "exercise", exerciseId: "ex-mimir-skierg" },
   { kind: "program", template: { ...emomTpl, id: "mimir-x" }, saved: true },
   { kind: "program", template: { ...emomTpl, id: "mimir-y" }, replaces: "mimir-x" },
 ];
@@ -101,6 +103,30 @@ const messages: ChatMessage[] = [
   { role: "tool", tool_call_id: "c1", content: "{\"days\":42}" },
   { role: "assistant", content: "Varg 18 today." },
 ];
+// An exercise Mímir created: every kind of prop crosses the bridge.
+const mimirExercise: Exercise = {
+  id: "ex-mimir-skierg",
+  name: "SkiErg",
+  category: "cardio",
+  metric: "time",
+  muscles: ["lats"],
+  builtIn: false,
+  guide: {
+    cues: ["Drive the handles down."],
+    gear: ["rower"],
+    side: "left",
+    motion: {
+      dur: 1.6,
+      knees: [-1, -1],
+      elbows: [1, -1],
+      keys: [
+        { at: 0, hip: [44, 55], lean: 0, feet: [[40, 88], [50, 88]], hands: [[54, 18], [57, 18]], headLean: 2.5, spine: -1, legProjection: 0.5 },
+        { at: 1, hip: [44, 55], lean: 0, feet: [[40, 88], [50, 88]], hands: [[54, 18], [57, 18]], headLean: 2.5, spine: -1, legProjection: 0.5 },
+      ],
+      props: [{ kind: "bar" }, { kind: "ball" }, { kind: "kettlebell" }, { kind: "cable", anchor: [68, 10] }, { kind: "line", from: [68, 6], to: [68, 88] }],
+    },
+  },
+};
 const chats: Chat[] = [
   { id: "chat-a", title: "", createdAt: "2026-11-27T08:00:00.000Z", answering: false },
   { id: "chat-b", title: "Leg day", createdAt: "2026-11-28T08:00:00.000Z", answering: true },
@@ -109,10 +135,10 @@ const chats: Chat[] = [
 // Every built-in as a program: every plan kind and every optional field
 // the content uses crosses the bridge in the fixture.
 const wire = json({
-  exercises: seedExercises().map((e) => exerciseWire({ ...e, deprecated: true })),
+  exercises: [...seedExercises().map((e) => exerciseWire({ ...e, deprecated: true })), exerciseWire(mimirExercise)],
   sessions: [sessionWire(session)],
   prs: [prWire({ id: "p", exerciseId: "ex-push-up", kind: "1rm", value: 100.5, reps: 5, date: "2026-11-01", manual: true })],
-  programs: seedTemplates().map((t) => programWire({ id: t.id, template: t, savedAt: "2026-11-17" })),
+  programs: firstPrograms().map((t) => programWire({ id: t.id, template: t, savedAt: "2026-11-17" })),
   mimirChats: chats.map(chatRowWire),
   mimirItems: items.map((body, i) => chatWire({ id: `i${i}`, chatId: i < 3 ? "chat-a" : "chat-b", seq: i + 1, body })),
   mimirMessages: messages.map((body, i) => chatWire({ id: `m${i}`, chatId: "chat-a", seq: i + 1, body })),
@@ -143,8 +169,9 @@ describe("the bridge", () => {
     const { data, problems } = readSnapshot(wire);
     expect(problems).toEqual([]);
     expect(json(data.sessions)).toEqual(json([session]));
-    expect(data.exercises.length).toBe(seedExercises().length);
-    expect(data.programs.length).toBe(seedTemplates().length);
+    expect(data.exercises.length).toBe(seedExercises().length + 1);
+    expect(data.exercises.find((e) => e.id === mimirExercise.id)).toEqual(mimirExercise);
+    expect(data.programs.length).toBe(firstPrograms().length);
     for (const it of items) expect(parseAs(ChatItemSchema, json(it)).ok).toBe(true);
     for (const m of messages) expect(parseAs(ChatMessageSchema, json(m)).ok).toBe(true);
     expect(data.mimir.chats).toEqual(chats);

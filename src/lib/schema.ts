@@ -36,6 +36,58 @@ const id = z.string().min(1);
 const text = z.string();
 const label = z.string().min(1);
 
+/* ------------------------------ Animations ------------------------------- */
+// An animation Mímir authors for an exercise it creates (exercise-motion.ts
+// draws it; motion-check.ts holds it to the rules the built-ins' animations
+// are tested against). On the 100×100 stage: contacts at y=88, ground at 90.
+
+export const PointSchema = z.tuple([z.number(), z.number()]);
+/** Which way a two-bone limb bends: one branch for the whole loop. */
+export const BendSchema = z.union([z.literal(1), z.literal(-1)]);
+/** One key pose at a moment of the loop. Feet and hands are [far, near]. */
+export const MotionKeySchema = z.strictObject({
+  at: z.number().min(0).max(1),
+  hip: PointSchema,
+  /** Torso lean in degrees: 0 upright, 90 lying forward. */
+  lean: z.number().min(-180).max(180),
+  feet: z.tuple([PointSchema, PointSchema]),
+  hands: z.tuple([PointSchema, PointSchema]),
+  headLean: z.number().min(-180).max(180).optional(),
+  spine: z.number().min(-10).max(10).optional(),
+  legProjection: z.number().min(0).max(1).optional(),
+});
+/** What the figure holds or works with, drawn the same way in every frame. */
+export const MotionPropSchema = z.discriminatedUnion("kind", [
+  /** A barbell across the near hand. */
+  z.strictObject({ kind: z.literal("bar") }),
+  /** A ball held at the near hand. */
+  z.strictObject({ kind: z.literal("ball") }),
+  /** A kettlebell hanging from the near hand. */
+  z.strictObject({ kind: z.literal("kettlebell") }),
+  /** A cable or handle line from each hand to a fixed anchor (an erg, a pulley). */
+  z.strictObject({ kind: z.literal("cable"), anchor: PointSchema }),
+  /** A fixed straight part of a machine or the scenery. */
+  z.strictObject({ kind: z.literal("line"), from: PointSchema, to: PointSchema }),
+]);
+export const MotionSchema = z.strictObject({
+  /** Seconds per loop. */
+  dur: z.number().min(0.6).max(12),
+  knees: z.tuple([BendSchema, BendSchema]),
+  elbows: z.tuple([BendSchema, BendSchema]),
+  /** In time order, from at 0 to at 1; the last pose is the first, so the loop is seamless. */
+  keys: z.array(MotionKeySchema).min(2).max(16),
+  props: z.array(MotionPropSchema).max(6),
+});
+
+/** What a built-in's library entry says, for an exercise Mímir created: its own animation and cues. */
+export const GuideSchema = z.strictObject({
+  cues: z.array(label).min(1).max(4),
+  gear: z.array(GearIdSchema),
+  /** A one-sided exercise: which side the animation draws. */
+  side: SideSchema.optional(),
+  motion: MotionSchema,
+});
+
 /* ----------------------------- Training data ----------------------------- */
 
 export const ExerciseSchema = z.strictObject({
@@ -45,6 +97,8 @@ export const ExerciseSchema = z.strictObject({
   metric: MetricSchema,
   muscles: z.array(text),
   builtIn: z.boolean(),
+  /** An exercise Mímir created: its animation, cues and gear (built-ins have theirs in library.ts). */
+  guide: GuideSchema.optional(),
   /**
    * Superseded by a corrected built-in with a different id: kept so old
    * sessions and PRs resolve, never offered. Set by mergeBuiltIns on load,
@@ -283,6 +337,8 @@ export const ChatItemSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("mimir"), text }),
   z.strictObject({ kind: z.literal("error"), text }),
   z.strictObject({ kind: z.literal("pick"), templateId: id, why: text }),
+  /** An exercise Mímir created or changed (Spec: MIM-7). */
+  z.strictObject({ kind: z.literal("exercise"), exerciseId: id }),
   /** Something Mímir read, as a label (Spec: counsel.CHT-4). */
   z.strictObject({ kind: z.literal("query"), tool: id, label: text }),
   z.strictObject({

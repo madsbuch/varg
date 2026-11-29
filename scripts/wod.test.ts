@@ -7,10 +7,15 @@ import type { Clock, WodConfig } from "../src/lib/wod";
 import { templateLength } from "../src/lib/catalog";
 import type { Exercise, Template } from "../src/types";
 import { recomputePRs } from "../src/lib/prs";
-import { seedExercises, seedTemplates } from "../src/lib/seed";
+import { seedExercises } from "../src/lib/seed";
+import { firstPrograms } from "../src/db/first-programs";
+import { setLoadedPrograms } from "../src/lib/programs";
 import { allVoiceLines, cueLine, restLine } from "../src/lib/voice-clips";
 import { must } from "./must";
 import { emomOf } from "../src/lib/plan";
+
+// The voice lines are derived from the programs on the phone: these tests use the first ones.
+setLoadedPrograms(firstPrograms().map((template) => ({ id: template.id, template, savedAt: "t" })));
 
 /** The guided config, or a failed test carrying configForTemplate's reason. */
 function guided(t: Template, byId: Map<string, Exercise>): WodConfig {
@@ -152,7 +157,7 @@ describe("spoken cue lines", () => {
     const lines = new Set(allVoiceLines().map((l) => `${l.role}|${l.text}`));
     const exById = new Map(seedExercises().map((e) => [e.id, e]));
     let spoken = 0;
-    for (const t of seedTemplates()) {
+    for (const t of firstPrograms()) {
       const cfg = configForTemplate(t, exById);
       if (typeof cfg === "string") continue;
       const all = buildSteps(cfg);
@@ -168,7 +173,7 @@ describe("spoken cue lines", () => {
   });
 
   test("lines come before what they name: lead-in and rests, never during work", () => {
-    const varg18 = must(seedTemplates().find((t) => t.id === "tpl-varg-18"));
+    const varg18 = must(firstPrograms().find((t) => t.id === "tpl-varg-18"));
     const cfg = guided(varg18, new Map(seedExercises().map((e) => [e.id, e])));
     const steps = buildSteps(cfg);
     expect(cfg.voice).toBe("workout");
@@ -179,7 +184,7 @@ describe("spoken cue lines", () => {
   });
 
   test("yoga flows move for 10 s between poses, voiced as the next pose", () => {
-    const yoga = must(seedTemplates().find((t) => t.id === "tpl-varg-yoga-10"));
+    const yoga = must(firstPrograms().find((t) => t.id === "tpl-varg-yoga-10"));
     const cfg = guided(yoga, new Map(seedExercises().map((e) => [e.id, e])));
     const steps = buildSteps(cfg);
     expect(cfg.voice).toBe("yoga");
@@ -197,7 +202,7 @@ describe("spoken cue lines", () => {
 
 describe("Full Body EMOM - 20 Minutes", () => {
   const exById = new Map(seedExercises().map((e) => [e.id, e]));
-  const tpl = must(seedTemplates().find((t) => t.id === "tpl-full-body-emom-20"));
+  const tpl = must(firstPrograms().find((t) => t.id === "tpl-full-body-emom-20"));
   const cfgOf = (t: Template) => guided(t, exById);
   const cfg = cfgOf(tpl);
   const steps = buildSteps(cfg);
@@ -380,7 +385,7 @@ describe("Full Body EMOM - 20 Minutes", () => {
 
 describe("Kettlebell EMOM - 20 Minutes", () => {
   const exById = new Map(seedExercises().map((e) => [e.id, e]));
-  const tpl = must(seedTemplates().find((t) => t.id === "tpl-kettlebell-emom-20"));
+  const tpl = must(firstPrograms().find((t) => t.id === "tpl-kettlebell-emom-20"));
   const cfg = guided(tpl, exById);
   const steps = buildSteps(cfg);
 

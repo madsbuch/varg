@@ -10,6 +10,7 @@ diesel::table! {
         metric -> Text,
         muscles -> Text,
         built_in -> Bool,
+        guide -> Nullable<Text>,
     }
 }
 

@@ -12,7 +12,7 @@ use serde_json::Value;
 use crate::legacy::{read_chat_item, read_template};
 
 use crate::model::{
-    enum_from_text, enum_text, BlobInfo, Chat, ChatEntry, ChatItem, ChatMessage, Exercise, HeartRate, PersonalRecord, SavedProgram, Session,
+    enum_from_text, enum_text, BlobInfo, Chat, ChatEntry, Guide, ChatItem, ChatMessage, Exercise, HeartRate, PersonalRecord, SavedProgram, Session,
     SessionEntry, Snapshot, WorkoutSet,
 };
 use crate::schema::{
@@ -70,7 +70,7 @@ pub struct Store {
 /* ------------------------------- Rows ----------------------------------- */
 
 #[derive(Queryable, Selectable, Insertable, AsChangeset)]
-#[diesel(table_name = exercises, check_for_backend(diesel::sqlite::Sqlite))]
+#[diesel(table_name = exercises, check_for_backend(diesel::sqlite::Sqlite), treat_none_as_null = true)]
 struct ExerciseRow {
     id: String,
     name: String,
@@ -78,6 +78,7 @@ struct ExerciseRow {
     metric: String,
     muscles: String,
     built_in: bool,
+    guide: Option<String>,
 }
 
 #[derive(Queryable, Selectable, Insertable, AsChangeset)]
@@ -205,13 +206,16 @@ fn exercise_row(ex: &Exercise) -> Result<ExerciseRow> {
         metric: enum_text(ex.metric).map_err(StoreError)?,
         muscles: serde_json::to_string(&ex.muscles)?,
         built_in: ex.built_in,
+        guide: ex.guide.as_ref().map(serde_json::to_string).transpose()?,
     })
 }
 
 fn exercise_from(row: ExerciseRow) -> std::result::Result<Exercise, String> {
     let at = format!("exercise {}", row.id);
     let muscles: Vec<String> = serde_json::from_str(&row.muscles).map_err(|e| format!("{at} muscles: {e}"))?;
+    let guide = row.guide.as_deref().map(serde_json::from_str::<Guide>).transpose().map_err(|e| format!("{at} guide: {e}"))?;
     Ok(Exercise {
+        guide,
         category: enum_from_text(&row.category, &format!("{at} category"))?,
         metric: enum_from_text(&row.metric, &format!("{at} metric"))?,
         id: row.id,

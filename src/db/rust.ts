@@ -19,7 +19,9 @@ import type { Loaded, Persistence } from "./persistence";
 // (an exercise's `deprecated` flag is derived, not stored).
 
 export function exerciseWire(e: Exercise) {
-  return { id: e.id, name: e.name, category: e.category, metric: e.metric, muscles: e.muscles, builtIn: e.builtIn };
+  return e.guide
+    ? { id: e.id, name: e.name, category: e.category, metric: e.metric, muscles: e.muscles, builtIn: e.builtIn, guide: e.guide }
+    : { id: e.id, name: e.name, category: e.category, metric: e.metric, muscles: e.muscles, builtIn: e.builtIn };
 }
 
 export function sessionWire(s: Session) {
@@ -83,7 +85,9 @@ export class RustPersistence implements Persistence {
       for (const ex of initial.exercises) await this.saveExercise(ex);
       for (const s of initial.sessions) await this.saveSession(s);
       await this.replacePRs(initial.prs);
-      return { data: initial, problems: [] };
+      for (const p of initial.programs) await this.saveProgram(p);
+      // Read back: the first programs came by migration, not from here.
+      return readSnapshot(await invoke("store_load"));
     }
     // Built-ins shipped in an update are not in this phone's database yet.
     const known = new Set(loaded.data.exercises.map((e) => e.id));

@@ -1,19 +1,33 @@
 import { memo, useEffect, useRef, useState } from "react";
-import { bakeMotion, CARRY_PHASES, MOTIONS, required } from "../lib/exercise-motion";
+import { bakeFrames, bakeMotion, CARRY_PHASES, MOTIONS, motionFromData, required } from "../lib/exercise-motion";
 import type { AnimKey } from "../lib/exercise-motion";
+import type { MotionData } from "../types";
 export type { AnimKey } from "../lib/exercise-motion";
+
+/** A built-in animation by name, or one Mímir authored for an exercise it created. */
+export type Anim = AnimKey | MotionData;
 
 // Shared across thumbnails, sheets and the player. No frame-by-frame React
 // work: the browser interpolates the pre-solved skeleton samples with SMIL.
-const CACHE = new Map<AnimKey, ReturnType<typeof bakeMotion>>();
-function framesFor(key: AnimKey) {
-  let frames = CACHE.get(key);
-  if (!frames) { frames = bakeMotion(key); CACHE.set(key, frames); }
+type Frames = ReturnType<typeof bakeMotion>;
+const CACHE = new Map<AnimKey, Frames>();
+const AUTHORED = new WeakMap<MotionData, Frames>();
+function framesFor(anim: Anim): Frames {
+  if (typeof anim !== "string") {
+    let frames = AUTHORED.get(anim);
+    if (!frames) { frames = bakeFrames(motionFromData(anim)); AUTHORED.set(anim, frames); }
+    return frames;
+  }
+  let frames = CACHE.get(anim);
+  if (!frames) { frames = bakeMotion(anim); CACHE.set(anim, frames); }
   return frames;
 }
+const durOf = (anim: Anim) => (typeof anim === "string" ? MOTIONS[anim].dur : anim.dur);
+/** Stable across renders for the same animation, so React keeps the SVG. */
+const keyOf = (anim: Anim) => (typeof anim === "string" ? anim : `authored-${anim.dur}-${anim.keys.length}`);
 
 /** `mirror` flips the figure left-to-right: the other side of a one-sided pose. */
-function ExerciseAnim({ anim, size = 96, mirror = false }: { anim: AnimKey; size?: number; mirror?: boolean }) {
+function ExerciseAnim({ anim, size = 96, mirror = false }: { anim: Anim; size?: number; mirror?: boolean }) {
   const ref = useRef<SVGSVGElement>(null);
   const [reducedMotion, setReducedMotion] = useState(() =>
     typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches,
@@ -37,9 +51,9 @@ function ExerciseAnim({ anim, size = 96, mirror = false }: { anim: AnimKey; size
   }, [anim, reducedMotion]);
 
   const frames = framesFor(anim), first = required(frames, 0);
-  const dur = `${MOTIONS[anim].dur}s`;
+  const dur = `${durOf(anim)}s`;
   return (
-    <svg key={anim} ref={ref} viewBox="0 0 100 100" width={size} height={size} className="ex-anim" aria-hidden>
+    <svg key={keyOf(anim)} ref={ref} viewBox="0 0 100 100" width={size} height={size} className="ex-anim" aria-hidden>
       <line x1="8" y1="90" x2="92" y2="90" className="ex-ground" />
       <g transform={mirror ? "translate(100 0) scale(-1 1)" : undefined}>
       {first.shapes.map((part, i) => (

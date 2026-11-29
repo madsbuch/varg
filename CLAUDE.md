@@ -11,16 +11,21 @@ change it.
 
 ---
 
-## Core philosophy: programs are authored by an agent
+## Core philosophy: programs are authored by Mímir
 
-**Workout programs are not built by the user in the app. They are written by
-an AI agent: either an agent editing this repository (shipped as a build), or
-Mímir, the trainer inside the app (saved on the device).**
+**Workout programs are not built by the user in a form, and they no longer
+ship in the code. They are written by Mímir, the trainer inside the app, and
+kept on the device as the owner's programs (Spec: MIM-5).** The workouts that
+used to ship built in were moved into every phone's programs once
+([`src/db/first-programs.json`](src/db/first-programs.json), frozen, and the
+migration generated from it); Mímir edits them like any other. A coding
+agent changes the players, the template format, the rules and the built-in
+exercises; it does not add programs.
 
 When the owner wants a new workout, the request arrives as prose — "20 sec
-situps, cardio, pushups… 10 seconds of rest, 3 rounds" — and the agent turns
-it into a `Template` in [`src/lib/seed.ts`](src/lib/seed.ts), adding whatever
-exercises, animations and cues it needs along the way.
+situps, cardio, pushups… 10 seconds of rest, 3 rounds" — and Mímir turns it
+into a `Template`, creating whatever exercise it lacks along the way, with an
+animation and cues of its own (Spec: MIM-7).
 
 This is a deliberate choice, not a missing feature. It has consequences that
 should shape what you build:
@@ -37,19 +42,25 @@ should shape what you build:
   the arithmetic in the request does not come out (a stated total that is ten
   seconds off, say), implement what was asked, then say so plainly — do not
   silently round the workout to make the numbers pretty.
-- **Content quality is your responsibility, not a reviewer's.** Nobody is
-  going to open a form and notice that Air Squat is demonstrating a push-up.
-  If a new exercise needs an animation and cues, it gets an animation and
-  cues in the same change.
+- **Content quality is the rules' job, not a reviewer's.** Nobody is going
+  to open a form and notice that Air Squat is demonstrating a push-up. Every
+  program Mímir writes passes `templateProblems`, and every animation it
+  authors passes `motionProblems` ([`src/lib/motion-check.ts`](src/lib/motion-check.ts)),
+  before anything is saved. A rule you would want a reviewer to check goes
+  into one of those two.
 - **Fail loudly, never silently.** A program that builds green and runs wrong
   on the phone is the worst outcome, because the only person who finds out is
   mid-workout with a barbell. Prefer a hard error at build or startup over a
   degraded runtime path. `startFromTemplate` refusing to launch a circuit
   whose stations do not all resolve is the pattern to follow.
 
-### Adding a workout program
+### The template format, and built-in exercises
 
-1. Add any missing exercises to `EX` and `seedExercises()` in
+Programs are Mímir's to write; this is the format it writes and the players
+run. When you change it, change Mímir's prompt in `mimir.ts` in the same
+change: it is the model's only manual.
+
+1. A built-in exercise is added to `EX` and `seedExercises()` in
    [`src/lib/seed.ts`](src/lib/seed.ts). Ids are permanent — they are foreign
    keys in the user's database. Never rename or reuse one.
 2. Add an animation to `MOTIONS` in
@@ -63,7 +74,7 @@ should shape what you build:
    workout card's "What you need" list is derived from it. A template
    adds only what no exercise implies (`gear.extra`: Murph's vest) and the
    specifics of its prescription (`gear.detail`: kettlebell "24/16 kg").
-3. Add the `Template` to `seedTemplates()`. A template is its card (`name`,
+3. A `Template` is its card (`name`,
    `branch`, `description`, `level`, `music`, optional `gear`) and one
    `plan`, whose `kind` picks the player ([`src/lib/schema.ts`](src/lib/schema.ts),
    `PlanSchema`). Nothing is stored twice: the exercises are the ones the
@@ -138,10 +149,10 @@ should shape what you build:
    multiple of 12 BPM), since any set can be picked for any adaptive
    ride. A song the beat model cannot loop is a red line in the player,
    never off-beat music.
-4. Run `bun run build && bun run check:content`. The content check is the only
-   reviewer this content gets. It asserts that every built-in exercise has its
-   own animation, that no template references an exercise that does
-   not exist, that an interval's note promises nothing the guided player
+4. Run `bun run build && bun run check:content`. The content check holds the
+   built-in exercises and songs, and the first programs, to the rules. It
+   asserts that every built-in exercise has its own animation, that no
+   template references an exercise that does not exist, that an interval's note promises nothing the guided player
    cannot enforce — no metres, no AMRAP, no rep
    counts — that the interval itself is within sane bounds, that every
    for-time stage prescribes the amount its exercise's metric measures and
@@ -152,10 +163,11 @@ should shape what you build:
    a length (computed or estimated), and that every metric has a declared PR
    direction. The template's shape itself (one plan kind, whole numbers,
    known values) is the schema's and the type checker's job.
-5. Existing installs get *new* built-ins through `mergeBuiltIns`, which the
-   database loader (`src/db/rust.ts`) applies on every open. Without that they would never see
-   them, because their database was seeded on first launch and never again.
-   Read the next section before touching a built-in that already ships.
+5. Existing installs get *new* built-in exercises through `mergeBuiltIns`,
+   which the database loader (`src/db/rust.ts`) applies on every open.
+   Without that they would never see them, because their database was seeded
+   on first launch and never again. Read the next section before touching a
+   built-in exercise that already ships.
 
 ### Mímir, the in-app trainer
 
@@ -200,13 +212,23 @@ and reconcile what changed.
 
 - **One rulebook.** Every template rule lives in
   [`src/lib/template-check.ts`](src/lib/template-check.ts) (`templateProblems`).
-  check:content runs it over the built-ins; Mímir runs it over every program it
-  proposes (problems go back to the model to fix, never to the owner); the
-  Hunt runs it again before a saved program starts. Add a new rule there,
-  not in check:content, and both authors are held to it.
-- **Built-in exercises only.** Mímir's catalogue is the built-in,
-  non-deprecated exercises, each with its own animation and cues. A program
-  that needs a new exercise is still a code change.
+  check:content runs it over the first programs; Mímir runs it over every
+  program it writes (problems go back to the model to fix, never to the
+  owner); the Hunt runs it again before any program starts. Add a new rule
+  there, not in check:content.
+- **Every program is Mímir's to edit.** `save_program` with `replaces`
+  changes any program, the former built-ins included; the id stays, so the
+  history stays with it, and the program's branch and music profile are kept
+  where the model gives none. `get_program` reads one in full first.
+- **Exercises Mímir creates.** `create_exercise` makes an exercise the
+  catalogue lacks: name, category, metric, muscles, cues, gear and an
+  animation (`Exercise.guide`: key poses on the shared skeleton, the
+  `MotionSchema`). The animation must pass `motionProblems`: the rules the
+  built-ins' animation tests hold (reach, stage, ground, seamless loop, no
+  snapping joints). Nothing is saved otherwise. Mímir may replace only an
+  exercise it created, never with another metric; a built-in is never
+  rewritten. Programs may use the built-ins and Mímir's own exercises
+  (`usableExercises`), never one logged by hand without an animation.
 - **The app writes what it can compute.** `readProgram` reads the model's
   JSON with a strict zod schema (`ProgramInputSchema`: wrong types and
   unknown fields come back to the model with their path), and the model
@@ -215,14 +237,15 @@ and reconcile what changed.
   player's, never the model's. Each tool's arguments have a schema too.
 - **Storage.** Saved programs are `Template`s in the training data
   (`AppData.programs`, the store's `programs` table, decoded strictly on
-  every load), ids starting `mimir-` (built-ins never do: check:content).
+  every load). The former built-ins keep their `tpl-` ids; new ones start
+  `mimir-`. Mímir's exercises are rows of `exercises` with their guide as
+  JSON (`ex-mimir-` ids).
   The chats are there too (`AppData.mimir`, the `mimir_chats`,
   `mimir_items` and `mimir_messages` tables), so they survive a restart and
   their writes fail in the same red banner as a logged set. See
   [`src/lib/programs.ts`](src/lib/programs.ts). Everything that looks a template up by id
-  goes through `allTemplates()` / `templateById()` there, not
-  `seedTemplates()`, so a program gets its music, voice lines and session
-  details like a built-in.
+  goes through `allTemplates()` / `templateById()` there, so every program
+  gets its music, voice lines and session details.
 - When you change the template format or a player, update Mímir's system
   prompt in `mimir.ts` in the same change: it is the model's only manual.
 
@@ -230,19 +253,19 @@ and reconcile what changed.
 
 `mergeBuiltIns` ([`src/lib/store.ts`](src/lib/store.ts)) pushes only ids it has
 never seen, and the write-back only inserts rows the database does not
-already hold. New exercises and templates therefore reach existing
-installs — **but edits to an already-seeded row do not.** Changing a shipped
+already hold. New built-in exercises therefore reach existing installs — **but edits to an already-seeded row do not.** Changing a shipped
 exercise's name, metric or muscles is a no-op on every device except a fresh
 install, and you will not notice, because your dev database is fresh.
 
 What follows from that:
 
-- **Templates, animations and cues are pure code.** They are never persisted;
-  they are resolved from `seedTemplates()`, `MOTIONS` and `LIB` on every render.
-  Editing a template's stations, timing, scheme, description or music reaches
-  every install on the next build. Fix those in place.
+- **Built-in animations and cues are pure code.** They are never persisted;
+  they are resolved from `MOTIONS` and `LIB` on every render, and a fix
+  reaches every install on the next build. **Programs are not code any
+  more:** a change to one is Mímir's, on the phone. Never edit
+  `first-programs.json` or its migration once shipped.
 - **A semantic correction to an existing built-in exercise ships as a NEW
-  exercise id, with the templates that reference it repointed.**
+  exercise id;** the programs that use the old one are Mímir's to repoint.
   Leave the old id alone — it is a foreign key in sessions and personal
   records the owner has already logged. Commit `4a66abe` took exactly this
   path for Murph's squat. Changing a metric (say, Farmer's Carry from

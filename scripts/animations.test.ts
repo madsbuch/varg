@@ -136,8 +136,12 @@ describe("exercise motion geometry", () => {
   });
 
   test("built-ins resolve to motion definitions with distinct lifts and equipment", () => {
-    for (const ex of seedExercises()) expect(libraryFor(ex).anim in MOTIONS).toBe(true);
-    const anim = (id: string) => libraryFor(must(seedExercises().find(e => e.id === id))).anim;
+    const builtIn = (a: ReturnType<typeof libraryFor>["anim"]): AnimKey => {
+      if (typeof a !== "string") throw new Error("a built-in has a coded animation");
+      return a;
+    };
+    for (const ex of seedExercises()) expect(builtIn(libraryFor(ex).anim) in MOTIONS).toBe(true);
+    const anim = (id: string) => builtIn(libraryFor(must(seedExercises().find(e => e.id === id))).anim);
     expect(anim(EX.powerClean)).not.toBe(anim(EX.deadlift));
     expect(anim(EX.frontSquat)).not.toBe(anim(EX.backSquat));
     expect(anim(EX.wallBall)).not.toBe(anim(EX.thruster));

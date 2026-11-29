@@ -123,7 +123,7 @@ afterEach(() => {
 const settings = { apiKey: "sk-or-test", model: "test/model" };
 
 function harness(initial?: AppData) {
-  let data = newChat(initial ?? freshData(null), "c1", "2026-11-28T08:00:00.000Z");
+  let data = newChat(initial ?? { ...freshData(null), programs: [] }, "c1", "2026-11-28T08:00:00.000Z");
   const opened: unknown[] = [];
   const ctx: TurnContext = {
     settings,
@@ -260,7 +260,7 @@ describe("an answer", () => {
 
   // Spec: counsel.ACT-6
   test("can open a screen or a workout", async () => {
-    const h = harness();
+    const h = harness(freshData(null));
     script = [{ calls: [{ name: "open", args: { screen: "records" } }, { name: "open", args: { workoutId: "tpl-murph" } }] }, { say: "There." }];
     await runTurn(h.ctx, "Show me");
     expect(h.opened).toEqual([{ screen: "records" }, { workoutId: "tpl-murph" }]);

@@ -14,7 +14,7 @@
  * generated falls back to the phone's own voice, and the player says so.
  */
 import { seedExercises } from "./seed";
-import { allTemplates } from "./programs";
+import { allExercises, allTemplates } from "./programs";
 import { errorText } from "./http";
 import { loadMusicSettings } from "./music";
 import { audioResults, createTask, download, getTask } from "./kie";
@@ -303,7 +303,8 @@ export interface VoiceLine {
  * player's own cues and nothing else.
  */
 export function allVoiceLines(): VoiceLine[] {
-  const exById = new Map(seedExercises().map((e) => [e.id, e]));
+  // The built-ins, then every exercise on the phone (Mímir's own included).
+  const exById = new Map([...seedExercises(), ...allExercises()].map((e) => [e.id, e]));
   const seen = new Set<string>();
   const out: VoiceLine[] = [];
   for (const t of allTemplates()) {
