@@ -125,6 +125,14 @@
         "#counsel.AGT-5",
         "#counsel.AGT-6"
       ]
+    },
+    {
+      "id": "MIM-15",
+      "text": "A program or exercise Mímir saves gets its spoken cues in the owner's chosen voices, and its own track, as soon as it is saved, not at the next launch.",
+      "related": [
+        "#MIM-6",
+        "#MIM-7"
+      ]
     }
   ],
   "values": [

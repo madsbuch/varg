@@ -255,12 +255,25 @@ export default function App() {
   // whenever the app returns to the foreground: Android freezes the
   // WebView in standby, but submitted tracks keep composing on Suno's
   // servers, so a foreground pass picks up whatever finished meanwhile.
-  // Spoken lines for new poses are generated on open, once a voice is set
-  // up. A failure surfaces where it matters: the Settings count and the
-  // player's "phone voice for N lines" note.
+  // Spoken lines are generated on open, once a voice is set up, and again
+  // whenever the programs or exercises change: a program or an exercise
+  // Mímir just saved gets its cues in the owner's chosen voices (yoga or
+  // workout) and its own track at once, not the phone's voice until the
+  // next launch (Spec: MIM-15). A failure surfaces where it matters: the
+  // Settings count and the player's "phone voice for N lines" note.
+  const { data } = useApp();
+  const programs = data.programs;
+  const exercises = data.exercises;
+  const firstPass = useRef(true);
   useEffect(() => {
-    ensureVoiceClips().catch(() => undefined);
-  }, []);
+    // After the provider has handed the new programs to the code outside React.
+    const id = setTimeout(() => {
+      ensureVoiceClips().catch(() => undefined);
+      if (!firstPass.current) void ensureAllTracks();
+      firstPass.current = false;
+    }, 1500);
+    return () => { clearTimeout(id); };
+  }, [programs, exercises]);
 
   useEffect(() => {
     // Songs get their loop found by the beat model once composed: those on

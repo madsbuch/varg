@@ -469,7 +469,11 @@ joints and makes limbs shrink in the intermediate frames.
   calm yoga voice or a firm workout voice. The lines are generated through
   kie.ai and cached; `allVoiceLines()` derives them from the player's own
   steps via `configForTemplate`, so new content is voiced automatically. Do
-  not hand-maintain a line list.
+  not hand-maintain a line list. They are generated on open and again
+  whenever the programs or exercises change (App.tsx), so a program or an
+  exercise Mímir just saved speaks in the owner's chosen voices at once, not
+  in the phone's voice until the next launch (MIM-15); its track is composed
+  then too. A pass asked for while one runs runs once more after it.
 - **Beat model.** Adaptive music finds beats with Beat This! (JKU Linz,
   MIT), its small checkpoint exported to ONNX
   (`src/assets/beat-this/`) and run by onnxruntime-web, bundled, single

@@ -10,7 +10,8 @@ import { freshData } from "../src/lib/store";
 import { checkedExercise, chatItems, EXAMPLE_MOTION, newChat, runTurn, type TurnContext } from "../src/lib/mimir";
 import { motionProblems } from "../src/lib/motion-check";
 import { libraryFor } from "../src/lib/library";
-import { usableExercises } from "../src/lib/programs";
+import { setLoadedExercises, setLoadedPrograms, usableExercises } from "../src/lib/programs";
+import { allVoiceLines } from "../src/lib/voice-clips";
 import { templateProblems } from "../src/lib/template-check";
 import { parseJsonAs } from "../src/lib/schema";
 import type { AppData, MotionData } from "../src/types";
@@ -204,5 +205,29 @@ describe("editing programs", () => {
     const t = must(data.programs.find((p) => p.id === "tpl-varg-18")).template;
     const plan = t.plan.kind === "interval" ? { ...t.plan, stations: [hand.id] } : t.plan;
     expect(templateProblems({ ...t, plan }, usableExercises(exercises)).join()).toContain("ex-custom");
+  });
+});
+
+describe("spoken cues", () => {
+  // Spec: MIM-15
+  test("a program with an exercise Mímir created is voiced like any other, in the workout voice", () => {
+    const data = freshData(null);
+    const made = checkedExercise(data, skiErg);
+    if ("problems" in made) throw new Error(made.problems.join());
+    const ski = made.exercise;
+    const program = {
+      ...must(data.programs.find((p) => p.id === "tpl-varg-18")).template,
+      id: "mimir-ski",
+      plan: { kind: "interval" as const, stations: [ski.id, EX.pushUp], work: 20, rest: 10, rounds: 2 },
+    };
+    setLoadedExercises([...data.exercises, ski]);
+    setLoadedPrograms([{ id: program.id, template: program, savedAt: "t" }]);
+    try {
+      const lines = allVoiceLines();
+      expect(lines.some((l) => l.role === "workout" && l.text.includes("SkiErg"))).toBe(true);
+    } finally {
+      setLoadedExercises([]);
+      setLoadedPrograms([]);
+    }
   });
 });

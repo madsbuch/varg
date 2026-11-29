@@ -321,6 +321,8 @@ function mayAttempt(
 class MusicAuthError extends Error {}
 
 let ensureRunning = false;
+/** Asked for while a pass ran (a program Mímir just saved): run once more after it. */
+let ensureAgain = false;
 let lastStatus: EnsureStatus = { running: false, ready: 0, total: 0 };
 const listeners = new Set<(s: EnsureStatus) => void>();
 
@@ -356,7 +358,10 @@ export function onEnsureStatus(fn: (s: EnsureStatus) => void): () => void {
  * is surfaced through EnsureStatus.error and the composer log — never
  * silently. */
 export async function ensureAllTracks(): Promise<void> {
-  if (ensureRunning) return;
+  if (ensureRunning) {
+    ensureAgain = true;
+    return;
+  }
   // Tracks already paid for may still be on their way into the store; a
   // track that looks missing now would be composed and paid for again.
   if (!audioImported()) return;
@@ -547,6 +552,10 @@ export async function ensureAllTracks(): Promise<void> {
     }
   } finally {
     ensureRunning = false;
+    if (ensureAgain) {
+      ensureAgain = false;
+      void ensureAllTracks();
+    }
     const list = workoutMusicList();
     let readyNow = 0;
     for (const w of list) {

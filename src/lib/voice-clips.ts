@@ -453,6 +453,8 @@ async function synthesize(s: VoiceSettings, role: VoiceRole, text: string): Prom
 }
 
 let running: Promise<void> | null = null;
+/** Asked for while a pass ran (a program Mímir just saved): run once more after it. */
+let again = false;
 
 /** Progress of any generation run, wherever it was started from. */
 type ProgressListener = (ready: number, total: number) => void;
@@ -468,7 +470,10 @@ export function onVoiceProgress(fn: ProgressListener): () => void {
  * to the phone voice, visibly), a hidden failure is not.
  */
 export function ensureVoiceClips(onProgress?: (ready: number, total: number) => void): Promise<void> {
-  if (running) return running;
+  if (running) {
+    again = true;
+    return running;
+  }
   running = (async () => {
     // Loud, not a quiet no-op: a Generate button that does nothing is
     // indistinguishable from one that is broken. App start catches this.
@@ -493,7 +498,13 @@ export function ensureVoiceClips(onProgress?: (ready: number, total: number) => 
       onProgress?.(ready, lines.length);
       for (const fn of listeners) fn(ready, lines.length);
     }
-  })().finally(() => { running = null; });
+  })().finally(() => {
+    running = null;
+    if (again) {
+      again = false;
+      ensureVoiceClips().catch(() => undefined);
+    }
+  });
   return running;
 }
 
