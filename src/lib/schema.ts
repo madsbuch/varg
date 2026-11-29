@@ -362,6 +362,8 @@ export const ChatItemSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("calendar"), entryIds: z.array(id).min(1) }),
   /** A memory Mímir saved or forgot (Spec: MIM-11). */
   z.strictObject({ kind: z.literal("memory"), memoryId: id, text, forgot: z.boolean() }),
+  /** A version of the training thesis Mímir wrote (Spec: THS-3). */
+  z.strictObject({ kind: z.literal("thesis"), versionId: id }),
   /** Something Mímir read, as a label (Spec: counsel.CHT-4). */
   z.strictObject({ kind: z.literal("query"), tool: id, label: text }),
   z.strictObject({
@@ -386,6 +388,65 @@ export function chatEntrySchema<T extends z.ZodType>(body: T) {
 export const MemorySchema = z.strictObject({ id, text: label, createdAt: id });
 
 export const ChatSchema = z.strictObject({ id, title: text, createdAt: id, answering: z.boolean() });
+
+/* --------------------------- Thesis and documents -------------------------- */
+
+/** Who wrote a version: Mímir, or the owner by hand. */
+export const AuthorSchema = z.enum(["mimir", "you"]);
+
+/**
+ * One version of the training thesis (Spec: THS-1): the principles the
+ * training follows, in Markdown. Every edit is a new version; the newest
+ * is the one followed.
+ */
+export const ThesisVersionSchema = z.strictObject({
+  id,
+  writtenAt: id,
+  editedBy: AuthorSchema,
+  title: label,
+  body: text,
+  /** Why it changed, in a line: what the owner said, what the data showed. */
+  reason: text.optional(),
+});
+
+export const DocKindSchema = z.enum(["lab", "imaging", "report", "note", "other"]);
+export const DocStatusSchema = z.enum(["pending", "ready", "error"]);
+export const ValueFlagSchema = z.enum(["low", "high", "normal", "unknown"]);
+
+/** One measurement read off a document, exactly as printed (Spec: DOC-2). */
+export const DocumentValueSchema = z.strictObject({
+  name: text,
+  /** As printed: "5.4", "<5", "negative". */
+  value: text,
+  unit: text,
+  /** The reference range as printed, "" when none. */
+  reference: text,
+  flag: ValueFlagSchema,
+});
+
+/**
+ * A document in the library (Spec: DOC-1): a blood test, a report, a
+ * letter. The file itself is a blob (store "documents", key = id); this is
+ * what was read off it.
+ */
+export const LibraryDocumentSchema = z.strictObject({
+  id,
+  createdAt: id,
+  /** The day the document is about (sample taken, report issued), YYYY-MM-DD. */
+  documentDate: id.optional(),
+  title: label,
+  kind: DocKindSchema,
+  /** What the owner typed when adding it. */
+  note: text.optional(),
+  filename: text,
+  mediaType: text,
+  summary: text.optional(),
+  values: z.array(DocumentValueSchema),
+  status: DocStatusSchema,
+  error: text.optional(),
+  /** The model that read it. */
+  model: text.optional(),
+});
 export const ChatItemEntrySchema = chatEntrySchema(ChatItemSchema);
 export const ChatMessageEntrySchema = chatEntrySchema(ChatMessageSchema);
 
@@ -401,6 +462,8 @@ export const SnapshotSchema = z.strictObject({
   prs: z.array(z.unknown()),
   programs: z.array(z.unknown()),
   calendar: z.array(z.unknown()),
+  thesis: z.array(z.unknown()),
+  documents: z.array(z.unknown()),
   mimirChats: z.array(z.unknown()),
   mimirMemories: z.array(z.unknown()),
   mimirItems: z.array(z.unknown()),

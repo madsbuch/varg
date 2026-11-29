@@ -3927,6 +3927,65 @@
       "createdAt": "2026-11-29T08:00:00.000Z"
     }
   ],
+  "thesis": [
+    {
+      "id": "thesis-1",
+      "writtenAt": "2026-11-29T08:00:00.000Z",
+      "editedBy": "mimir",
+      "title": "Engine first",
+      "body": "## Principles\n- Zone 2 is rest",
+      "reason": "Owner asked"
+    },
+    {
+      "id": "thesis-2",
+      "writtenAt": "2026-11-29T09:00:00.000Z",
+      "editedBy": "you",
+      "title": "Engine first",
+      "body": "## Principles\n- No leg lifting"
+    }
+  ],
+  "documents": [
+    {
+      "id": "doc-1",
+      "createdAt": "2026-11-29T08:00:00.000Z",
+      "documentDate": "2026-11-20",
+      "title": "Blood panel",
+      "kind": "lab",
+      "note": "Annual check",
+      "filename": "panel.pdf",
+      "mediaType": "application/pdf",
+      "summary": "Ferritin low.",
+      "values": [
+        {
+          "name": "Ferritin",
+          "value": "18",
+          "unit": "µg/L",
+          "reference": "30-400",
+          "flag": "low"
+        },
+        {
+          "name": "CRP",
+          "value": "<5",
+          "unit": "mg/L",
+          "reference": "",
+          "flag": "unknown"
+        }
+      ],
+      "status": "ready",
+      "model": "a/m"
+    },
+    {
+      "id": "doc-2",
+      "createdAt": "2026-11-29T09:00:00.000Z",
+      "title": "Untitled document",
+      "kind": "other",
+      "filename": "photo.jpg",
+      "mediaType": "image/jpeg",
+      "values": [],
+      "status": "error",
+      "error": "HTTP 500"
+    }
+  ],
   "mimirChats": [
     {
       "id": "chat-a",
@@ -4021,6 +4080,15 @@
       "chatId": "chat-b",
       "seq": 8,
       "body": {
+        "kind": "thesis",
+        "versionId": "thesis-1"
+      }
+    },
+    {
+      "id": "i8",
+      "chatId": "chat-b",
+      "seq": 9,
+      "body": {
         "kind": "program",
         "template": {
           "id": "mimir-x",
@@ -4114,9 +4182,9 @@
       }
     },
     {
-      "id": "i8",
+      "id": "i9",
       "chatId": "chat-b",
-      "seq": 9,
+      "seq": 10,
       "body": {
         "kind": "program",
         "template": {

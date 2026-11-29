@@ -14,6 +14,7 @@ import { bucket, liftSeries, metricDef, seriesOf, since, summarize, type MetricI
 import { addDays, dayOf } from "../lib/calendar";
 import { Segmented, Sheet } from "../components/ui";
 import { periodLabel, TrendChart } from "../components/TrendChart";
+import { markers, type Marker } from "../lib/documents";
 import { DECOUPLING_OK, type Baseline, type EffortPoint } from "../lib/form";
 import { openSettings } from "../lib/nav";
 import { formatSeconds } from "../lib/units";
@@ -155,7 +156,12 @@ function EffortRow({ e }: { e: EffortPoint }) {
   );
 }
 
-type Open = { kind: "metric"; id: MetricId } | { kind: "lift"; exerciseId: string };
+type Open = { kind: "metric"; id: MetricId } | { kind: "lift"; exerciseId: string } | { kind: "marker"; key: string };
+
+/** Decimals a printed value carries ("5.40" → 2), for its chart. */
+const decimals = (v: string) => { const m = /[.,](\d+)/.exec(v); return m?.[1]?.length ?? 0; };
+const markerKey = (m: Marker) => `${m.name.toLowerCase()}|${m.unit.toLowerCase()}`;
+const outOfRange = (m: Marker) => m.flag === "low" || m.flag === "high";
 
 export default function Form() {
   const { data } = useApp();
@@ -164,6 +170,14 @@ export default function Form() {
   const f = useMemo(() => currentForm(data, garmin), [data, garmin]);
   const input = useMemo(() => progressInput(data, garmin), [data, garmin]);
   const lifts = useMemo(() => liftSeries(input), [input]);
+  // Spec: DOC-6
+  const blood = useMemo(() => {
+    const rank = (m: Marker) => (outOfRange(m) ? 0 : 1);
+    return markers(data.documents)
+      .filter((m) => outOfRange(m) || m.points.length >= 2)
+      .sort((a, b) => rank(a) - rank(b) || b.points.length - a.points.length || a.name.localeCompare(b.name))
+      .slice(0, 12);
+  }, [data.documents]);
   const [open, setOpen] = useState<Open | null>(null);
   const problems = formProblems(garmin);
   const show = (id: MetricId) => () => { setOpen({ kind: "metric", id }); };
@@ -173,6 +187,21 @@ export default function Form() {
   const e = f.engine;
   const sheet = (() => {
     if (!open) return null;
+    if (open.kind === "marker") {
+      const m = blood.find((x) => markerKey(x) === open.key);
+      if (!m) return null;
+      return (
+        <HistorySheet
+          title={m.name}
+          points={m.points}
+          bars={false}
+          digits={decimals(m.latest)}
+          unit={m.unit}
+          better="none"
+          onClose={() => { setOpen(null); }}
+        />
+      );
+    }
     if (open.kind === "lift") {
       const l = lifts.find((x) => x.exerciseId === open.exerciseId);
       if (!l) return null;
@@ -205,7 +234,7 @@ export default function Form() {
     );
   })();
 
-  if (!hasKey && garmin.days.length === 0 && lifts.length === 0) {
+  if (!hasKey && garmin.days.length === 0 && lifts.length === 0 && blood.length === 0) {
     return (
       <div className="empty">
         <div style={{ fontWeight: 700, color: "var(--text)" }}>Garmin not connected</div>
@@ -372,6 +401,25 @@ export default function Form() {
         />
         {f.body.bodyFat !== undefined && <Tile onOpen={show("bodyFat")} label="Body fat" value={f.body.bodyFat} unit="%" />}
       </div>
+
+      {blood.length > 0 && (
+        <>
+          <div className="section-label">Blood · from documents</div>
+          <div className="form-grid">
+            {blood.map((m) => (
+              <Tile
+                key={markerKey(m)}
+                {...(m.points.length > 0 ? { onOpen: () => { setOpen({ kind: "marker", key: markerKey(m) }); } } : {})}
+                label={m.name}
+                value={m.latest}
+                unit={m.unit}
+                warn={outOfRange(m)}
+                sub={`${dayLabel(m.latestDay)}${m.reference !== "" ? ` · ref ${m.reference}` : ""}`}
+              />
+            ))}
+          </div>
+        </>
+      )}
 
       {lifts.length > 0 && (
         <>

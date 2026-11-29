@@ -553,6 +553,10 @@ pub enum ChatItem {
         text: String,
         forgot: bool,
     },
+    /// A version of the training thesis Mímir wrote (Spec: THS-3).
+    Thesis {
+        version_id: String,
+    },
     /// Something Mímir read with a tool, as a label (Spec: counsel.CHT-4).
     Query {
         tool: String,
@@ -588,6 +592,90 @@ pub struct Memory {
     pub created_at: String,
 }
 
+/* ---------------------------- Thesis, documents --------------------------- */
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Author {
+    Mimir,
+    You,
+}
+
+/// One version of the training thesis (ThesisVersionSchema). The newest is followed.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ThesisVersion {
+    pub id: String,
+    pub written_at: String,
+    pub edited_by: Author,
+    pub title: String,
+    pub body: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum DocKind {
+    Lab,
+    Imaging,
+    Report,
+    Note,
+    Other,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum DocStatus {
+    Pending,
+    Ready,
+    Error,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum ValueFlag {
+    Low,
+    High,
+    Normal,
+    Unknown,
+}
+
+/// One measurement read off a document, as printed (DocumentValueSchema).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DocumentValue {
+    pub name: String,
+    pub value: String,
+    pub unit: String,
+    pub reference: String,
+    pub flag: ValueFlag,
+}
+
+/// A document in the library (LibraryDocumentSchema); its bytes are a blob.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct LibraryDocument {
+    pub id: String,
+    pub created_at: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub document_date: Option<String>,
+    pub title: String,
+    pub kind: DocKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+    pub filename: String,
+    pub media_type: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summary: Option<String>,
+    pub values: Vec<DocumentValue>,
+    pub status: DocStatus,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+}
+
 /// One conversation with Mímir (ChatSchema).
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -611,6 +699,8 @@ pub struct Snapshot {
     pub mimir_chats: Vec<Chat>,
     pub mimir_memories: Vec<Memory>,
     pub calendar: Vec<CalendarEntry>,
+    pub thesis: Vec<ThesisVersion>,
+    pub documents: Vec<LibraryDocument>,
     pub mimir_items: Vec<ChatEntry<ChatItem>>,
     pub mimir_messages: Vec<ChatEntry<ChatMessage>>,
     /// Rows the store could not read, each with why. The rest still loads;

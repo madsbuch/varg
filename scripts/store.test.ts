@@ -20,7 +20,11 @@ import { z } from "zod";
 import { seedExercises } from "../src/lib/seed";
 import { firstPrograms } from "../src/db/first-programs";
 import {
+  AuthorSchema,
   CategorySchema,
+  DocKindSchema,
+  DocStatusSchema,
+  ValueFlagSchema,
   ChatItemSchema,
   ChatMessageSchema,
   GearIdSchema,
@@ -35,9 +39,9 @@ import {
   SideSchema,
   TemplateSchema,
 } from "../src/lib/schema";
-import { calendarWire, chatRowWire, chatWire, memoryWire, exerciseWire, programWire, prWire, sessionWire } from "../src/db/rust";
+import { calendarWire, chatRowWire, chatWire, documentWire, memoryWire, exerciseWire, programWire, prWire, sessionWire, thesisWire } from "../src/db/rust";
 import { readDataBlob, readSnapshot } from "../src/db/read";
-import type { CalendarEntry, Chat, ChatItem, ChatMessage, Exercise, Memory, Session } from "../src/types";
+import type { CalendarEntry, Chat, ChatItem, ChatMessage, Exercise, LibraryDocument, Memory, Session, ThesisVersion } from "../src/types";
 import { must } from "./must";
 
 /** A value as it comes back from JSON: undefined fields gone. */
@@ -94,6 +98,7 @@ const items: ChatItem[] = [
   { kind: "query", tool: "get_history", label: "Read the Saga · 42 days" },
   { kind: "exercise", exerciseId: "ex-mimir-skierg" },
   { kind: "memory", memoryId: "memory-1", text: "Left knee: no jumps", forgot: false },
+  { kind: "thesis", versionId: "thesis-1" },
   { kind: "program", template: { ...emomTpl, id: "mimir-x" }, saved: true },
   { kind: "program", template: { ...emomTpl, id: "mimir-y" }, replaces: "mimir-x" },
 ];
@@ -133,6 +138,21 @@ const calendar: CalendarEntry[] = [
   { id: "cal-2", date: "2026-12-01", templateId: "mimir-tue", createdAt: "2026-11-29T08:00:00.000Z" },
 ];
 const memories: Memory[] = [{ id: "memory-1", text: "Left knee: no jumps", createdAt: "2026-11-29T08:00:00.000Z" }];
+const thesis: ThesisVersion[] = [
+  { id: "thesis-1", writtenAt: "2026-11-29T08:00:00.000Z", editedBy: "mimir", title: "Engine first", body: "## Principles\n- Zone 2 is rest", reason: "Owner asked" },
+  { id: "thesis-2", writtenAt: "2026-11-29T09:00:00.000Z", editedBy: "you", title: "Engine first", body: "## Principles\n- No leg lifting" },
+];
+const documents: LibraryDocument[] = [
+  {
+    id: "doc-1", createdAt: "2026-11-29T08:00:00.000Z", documentDate: "2026-11-20", title: "Blood panel", kind: "lab", note: "Annual check",
+    filename: "panel.pdf", mediaType: "application/pdf", summary: "Ferritin low.", status: "ready", model: "a/m",
+    values: [
+      { name: "Ferritin", value: "18", unit: "µg/L", reference: "30-400", flag: "low" },
+      { name: "CRP", value: "<5", unit: "mg/L", reference: "", flag: "unknown" },
+    ],
+  },
+  { id: "doc-2", createdAt: "2026-11-29T09:00:00.000Z", title: "Untitled document", kind: "other", filename: "photo.jpg", mediaType: "image/jpeg", values: [], status: "error", error: "HTTP 500" },
+];
 const chats: Chat[] = [
   { id: "chat-a", title: "", createdAt: "2026-11-27T08:00:00.000Z", answering: false },
   { id: "chat-b", title: "Leg day", createdAt: "2026-11-28T08:00:00.000Z", answering: true },
@@ -149,6 +169,8 @@ const wire = json({
     programWire({ id: "mimir-tue", template: { ...emomTpl, id: "mimir-tue" }, savedAt: "2026-11-29", oneOff: true }),
   ],
   calendar: calendar.map(calendarWire),
+  thesis: thesis.map(thesisWire),
+  documents: documents.map(documentWire),
   mimirChats: chats.map(chatRowWire),
   mimirMemories: memories.map(memoryWire),
   mimirItems: items.map((body, i) => chatWire({ id: `i${i}`, chatId: i < 3 ? "chat-a" : "chat-b", seq: i + 1, body })),
@@ -173,6 +195,10 @@ describe("the bridge", () => {
       setId: SetIdSchema.options,
       gearId: GearIdSchema.options,
       planKind: PlanSchema.options.map((o) => o.shape.kind.value),
+      author: AuthorSchema.options,
+      docKind: DocKindSchema.options,
+      docStatus: DocStatusSchema.options,
+      valueFlag: ValueFlagSchema.options,
     });
   });
 
@@ -188,6 +214,8 @@ describe("the bridge", () => {
     expect(data.mimir.chats).toEqual(chats);
     expect(data.mimir.memories).toEqual(memories);
     expect(data.calendar).toEqual(calendar);
+    expect(data.thesis).toEqual(thesis);
+    expect(data.documents).toEqual(documents);
     expect(data.programs.find((p) => p.id === "mimir-tue")?.oneOff).toBe(true);
     expect(data.mimir.items.map((r) => r.chatId)).toEqual(items.map((_, i) => (i < 3 ? "chat-a" : "chat-b")));
   });

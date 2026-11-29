@@ -127,6 +127,35 @@ diesel::table! {
 }
 
 diesel::table! {
+    thesis_versions (id) {
+        id -> Text,
+        written_at -> Text,
+        edited_by -> Text,
+        title -> Text,
+        body -> Text,
+        reason -> Nullable<Text>,
+    }
+}
+
+diesel::table! {
+    documents (id) {
+        id -> Text,
+        created_at -> Text,
+        document_date -> Nullable<Text>,
+        title -> Text,
+        kind -> Text,
+        note -> Nullable<Text>,
+        filename -> Text,
+        media_type -> Text,
+        summary -> Nullable<Text>,
+        values_json -> Text,
+        status -> Text,
+        error -> Nullable<Text>,
+        model -> Nullable<Text>,
+    }
+}
+
+diesel::table! {
     blobs (store, key) {
         store -> Text,
         key -> Text,
@@ -153,5 +182,7 @@ diesel::allow_tables_to_appear_in_same_query!(
     mimir_chats,
     mimir_memories,
     calendar,
+    thesis_versions,
+    documents,
     blobs,
 );

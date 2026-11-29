@@ -14,6 +14,8 @@ import type {
   Chat,
   ChatEntry,
   Memory,
+  ThesisVersion,
+  LibraryDocument,
   ChatItem,
   ChatMessage,
   Exercise,
@@ -46,6 +48,10 @@ export interface Persistence {
   saveCalendarEntry(entry: CalendarEntry): Promise<void>;
   deleteCalendarEntry(id: string): Promise<void>;
   saveMemory(memory: Memory): Promise<void>;
+  saveThesisVersion(version: ThesisVersion): Promise<void>;
+  deleteThesisVersion(id: string): Promise<void>;
+  saveDocument(document: LibraryDocument): Promise<void>;
+  deleteDocument(id: string): Promise<void>;
   deleteMemory(id: string): Promise<void>;
   saveChat(chat: Chat): Promise<void>;
   /** A chat with all its rows, in one go. */
@@ -134,6 +140,8 @@ export async function persistDiff(
   await diffById(prev.programs, next.programs, (x) => p.saveProgram(x), (id) => p.deleteProgram(id));
   // A chat first, so its rows never wait on it; a deleted chat takes its rows with it.
   await diffById(prev.calendar, next.calendar, (x) => p.saveCalendarEntry(x), (id) => p.deleteCalendarEntry(id));
+  await diffById(prev.thesis, next.thesis, (x) => p.saveThesisVersion(x), (id) => p.deleteThesisVersion(id));
+  await diffById(prev.documents, next.documents, (x) => p.saveDocument(x), (id) => p.deleteDocument(id));
   await diffById(prev.mimir.memories, next.mimir.memories, (x) => p.saveMemory(x), (id) => p.deleteMemory(id));
   await diffById(prev.mimir.chats, next.mimir.chats, (x) => p.saveChat(x), (id) => p.deleteChat(id));
   await diffById(prev.mimir.items, next.mimir.items, (x) => p.saveChatItem(x), (id) => p.deleteChatItem(id));

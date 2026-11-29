@@ -1,0 +1,49 @@
+{
+  "$schema": "https://raw.githubusercontent.com/madsbuch/better-github/main/schema/spec.schema.json",
+  "title": "Training thesis",
+  "summary": "The principles the owner's training follows, written by Mímir with the owner, every version kept.",
+  "order": 7,
+  "description": "A plan is a week; a thesis is why the weeks look the way they do: what the training is for, what is trained and what is not, the order of a gym day, which days are recovery. Mímir writes it with the owner and plans by it. Adapted from Tally's manuals (madsbuch/tally, .spec/coach/manuals.json): one living document instead of many, always loaded, since it governs every plan.",
+  "stories": [
+    {
+      "id": "THS-US-1",
+      "as": "someone training to a plan with an AI trainer",
+      "want": "the principles we agreed written down where both of us follow them",
+      "soThat": "every plan follows them, and a change to them is a decision, not a drift",
+      "requirements": ["#THS-1", "#THS-2", "#THS-3", "#THS-4", "#THS-5"]
+    }
+  ],
+  "requirements": [
+    {
+      "id": "THS-1",
+      "text": "The app keeps a training thesis: a title and a Markdown body of at most `thesis.max-length` characters. Every edit is a new version, kept with when, by whom (Mímir or the owner) and why; the newest is the one followed."
+    },
+    {
+      "id": "THS-2",
+      "text": "Mímir writes the whole thesis with a tool, only when the owner asked for it or agreed to it; a version that says what the current one says is not kept.",
+      "related": ["#counsel.ACT-3"]
+    },
+    {
+      "id": "THS-3",
+      "text": "Every chat with Mímir carries the thesis followed now, in full, and Mímir is told to plan by it, to say when a suggestion departs from it, to argue for a change with the numbers instead of drifting, and to keep the owner's own edits as written. A version Mímir writes shows in the chat as a card that opens it.",
+      "related": ["#FRM-6"]
+    },
+    {
+      "id": "THS-4",
+      "text": "The thesis is a page in the Saga's Lore: the version followed now, and every earlier version to read."
+    },
+    {
+      "id": "THS-5",
+      "text": "The owner can edit the thesis by hand; the edit is a version of its own."
+    }
+  ],
+  "values": [
+    {
+      "id": "thesis.max-length",
+      "type": "number",
+      "value": 8000,
+      "unit": "characters",
+      "description": "The longest thesis kept."
+    }
+  ]
+}

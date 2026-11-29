@@ -44,7 +44,7 @@ import { defaultZones } from "../lib/garmin-days";
 import { formProblems } from "../lib/form-now";
 import { formatDate, formatRelative, parseWhole } from "../lib/units";
 import { IconCheck, IconTrash } from "../components/icons";
-import { checkKey, listModels, loadMimirSettings, saveMimirSettings, searchModels } from "../lib/openrouter";
+import { checkKey, listModels, loadMimirSettings, readingModel, saveMimirSettings, searchModels } from "../lib/openrouter";
 import type { ModelInfo } from "../lib/openrouter";
 import { errorText } from "../lib/http";
 import { openSettings } from "../lib/nav";
@@ -298,10 +298,13 @@ function MimirSetting() {
     if (key.trim() !== "") verify(key);
     else setCheck(null);
   };
+  // The list picks Mímir's model, or the model that reads documents (Spec: DOC-2).
+  const [pickFor, setPickFor] = useState<"mimir" | "reading">("mimir");
   const pick = (model: string) => {
-    saveMimirSettings({ ...loadMimirSettings(), model });
+    saveMimirSettings(pickFor === "mimir" ? { ...loadMimirSettings(), model } : { ...loadMimirSettings(), readModel: model === saved.model ? "" : model });
     setSaved(loadMimirSettings());
   };
+  const reading = readingModel(saved);
   // Spec: counsel.SET-6 (a failed load says why; the chosen model is never touched by it)
   const load = () => {
     setLoading(true);
@@ -354,12 +357,28 @@ function MimirSetting() {
             </>
           )}
         </div>
+        <div className="section-label" style={{ marginTop: 14 }}>Reading documents</div>
+        <div style={{ fontSize: 13, marginBottom: 8 }}>
+          {reading === "" ? (
+            <span style={{ color: "var(--danger)" }}>No model chosen</span>
+          ) : (
+            <>
+              <strong>{saved.readModel ? reading : "Same as Mímir"}</strong>
+              {models && !models.find((m) => m.id === reading)?.vision && <div style={{ color: "var(--danger)" }}>Reads no images · photos fail</div>}
+            </>
+          )}
+        </div>
         <button className="btn ghost" disabled={loading} onClick={load}>
           {loading ? "Loading…" : models ? "Reload models" : "Load models"}
         </button>
         {problem && <div style={{ color: "var(--danger)", fontSize: 13, marginTop: 8 }}>Model list · {problem}</div>}
         {models && (
           <>
+            <Segmented
+              value={pickFor}
+              options={[{ value: "mimir", label: "For Mímir" }, { value: "reading", label: "For documents" }]}
+              onChange={setPickFor}
+            />
             <Field label={`${shown.length} of ${models.length} models`}>
               <input type="search" spellCheck={false} autoComplete="off" value={query} placeholder="Search name or provider" onChange={(e) => { setQuery(e.target.value); }} />
             </Field>
@@ -368,14 +387,15 @@ function MimirSetting() {
                 <button
                   key={m.id}
                   role="option"
-                  aria-selected={m.id === saved.model}
-                  className={`model-row ${m.id === saved.model ? "on" : ""}`}
+                  aria-selected={m.id === (pickFor === "mimir" ? saved.model : reading)}
+                  className={`model-row ${m.id === (pickFor === "mimir" ? saved.model : reading) ? "on" : ""}`}
                   onClick={() => { pick(m.id); }}
                 >
                   <span className="model-name">{m.name}</span>
                   <span className="muted model-meta">
                     {m.provider} · {price(m.inPerM)} in · {price(m.outPerM)} out /M
-                    {!m.tools && <span style={{ color: "var(--danger)" }}> · no tools</span>}
+                    {pickFor === "mimir" && !m.tools && <span style={{ color: "var(--danger)" }}> · no tools</span>}
+                    {pickFor === "reading" && (m.vision ? " · reads images" : <span style={{ color: "var(--danger)" }}> · no images</span>)}
                   </span>
                 </button>
               ))}

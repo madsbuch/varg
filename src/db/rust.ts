@@ -8,7 +8,7 @@
  * problem the app shows in red, never as a quietly missing row.
  */
 import { invoke } from "@tauri-apps/api/core";
-import type { CalendarEntry, Chat, ChatEntry, ChatItem, Memory, ChatMessage, Exercise, PersonalRecord, SavedProgram, Session } from "../types";
+import type { CalendarEntry, Chat, ChatEntry, ChatItem, LibraryDocument, Memory, ThesisVersion, ChatMessage, Exercise, PersonalRecord, SavedProgram, Session } from "../types";
 import { readSnapshot } from "./read";
 import { freshData, mergeBuiltIns, STORAGE_KEY } from "../lib/store";
 import { kvGet } from "../lib/kv";
@@ -82,6 +82,28 @@ export function memoryWire(m: Memory) {
   return { id: m.id, text: m.text, createdAt: m.createdAt };
 }
 
+export function thesisWire(t: ThesisVersion) {
+  return { id: t.id, writtenAt: t.writtenAt, editedBy: t.editedBy, title: t.title, body: t.body, reason: t.reason };
+}
+
+export function documentWire(d: LibraryDocument) {
+  return {
+    id: d.id,
+    createdAt: d.createdAt,
+    documentDate: d.documentDate,
+    title: d.title,
+    kind: d.kind,
+    note: d.note,
+    filename: d.filename,
+    mediaType: d.mediaType,
+    summary: d.summary,
+    values: d.values.map((v) => ({ name: v.name, value: v.value, unit: v.unit, reference: v.reference, flag: v.flag })),
+    status: d.status,
+    error: d.error,
+    model: d.model,
+  };
+}
+
 export function chatRowWire(c: Chat) {
   return { id: c.id, title: c.title, createdAt: c.createdAt, answering: c.answering };
 }
@@ -150,6 +172,22 @@ export class RustPersistence implements Persistence {
 
   async deleteCalendarEntry(id: string): Promise<void> {
     await invoke("store_delete_calendar_entry", { id });
+  }
+
+  async saveThesisVersion(version: ThesisVersion): Promise<void> {
+    await invoke("store_save_thesis_version", { version: thesisWire(version) });
+  }
+
+  async deleteThesisVersion(id: string): Promise<void> {
+    await invoke("store_delete_thesis_version", { id });
+  }
+
+  async saveDocument(document: LibraryDocument): Promise<void> {
+    await invoke("store_save_document", { document: documentWire(document) });
+  }
+
+  async deleteDocument(id: string): Promise<void> {
+    await invoke("store_delete_document", { id });
   }
 
   async saveMemory(memory: Memory): Promise<void> {

@@ -19,7 +19,8 @@ import {
   type Screen,
 } from "../lib/mimir";
 import { loadMimirSettings, missingSetting } from "../lib/openrouter";
-import { openSettings } from "../lib/nav";
+import { openSettings, requestLore } from "../lib/nav";
+import { thesisVersions } from "../lib/thesis";
 import { holdAnswer } from "../lib/answer-service";
 import { templatesWith } from "../lib/programs";
 import { uid } from "../lib/store";
@@ -110,8 +111,11 @@ export default function Mimir({ goto, openWorkout }: { goto: (t: Tab, view?: Sag
       form: ["history", "form"],
       records: ["history", "records"],
       lore: ["history", "lore"],
+      thesis: ["history", "lore"],
+      documents: ["history", "lore"],
       skipan: ["settings"],
     };
+    if (target.screen === "thesis" || target.screen === "documents") requestLore({ page: target.screen });
     const [tab, saga] = where[target.screen];
     goto(tab, saga);
   };
@@ -220,6 +224,7 @@ export default function Mimir({ goto, openWorkout }: { goto: (t: Tab, view?: Sag
                 find={(id) => templatesWith(programs).find((t) => t.id === id)}
                 onSave={(t) => { update((d) => saveCard(d, row.id, t, new Date().toISOString())); }}
                 onOpen={openWorkout}
+                onOpenThesis={(id) => { requestLore({ page: "thesis-version", id }); goto("history", "lore"); }}
               />
             ))}
             {busyHere && (
@@ -296,11 +301,12 @@ export default function Mimir({ goto, openWorkout }: { goto: (t: Tab, view?: Sag
   );
 }
 
-function Item({ item, find, onSave, onOpen }: {
+function Item({ item, find, onSave, onOpen, onOpenThesis }: {
   item: ChatItem;
   find: (id: string) => Template | undefined;
   onSave: (t: Template) => void;
   onOpen: (id: string) => void;
+  onOpenThesis: (versionId: string) => void;
 }) {
   switch (item.kind) {
     case "user":
@@ -327,6 +333,9 @@ function Item({ item, find, onSave, onOpen }: {
     // Spec: CAL-2
     case "calendar":
       return <CalendarCard entryIds={item.entryIds} />;
+    // Spec: THS-3
+    case "thesis":
+      return <ThesisCard versionId={item.versionId} onOpen={onOpenThesis} />;
     // Spec: MIM-11
     case "memory":
       return <div className="mimir-query">{item.forgot ? "Forgot · " : "Remembered · "}{item.text}</div>;
@@ -343,6 +352,23 @@ function Item({ item, find, onSave, onOpen }: {
       );
     }
   }
+}
+
+/** A thesis version Mímir wrote: its title, its number, and the way to read it. */
+function ThesisCard({ versionId, onOpen }: { versionId: string; onOpen: (id: string) => void }) {
+  const { data } = useApp();
+  const all = thesisVersions(data);
+  const v = all.find((x) => x.id === versionId);
+  if (!v) return <div className="mimir-query">Thesis version gone</div>;
+  const current = all[all.length - 1]?.id === v.id;
+  return (
+    <div className="card mimir-card mimir-thesis">
+      <div className="mimir-plan-head">Thesis · v{v.n}{current ? "" : " · since replaced"}</div>
+      <div className="mimir-thesis-title">{v.title}</div>
+      {v.reason !== undefined && <div className="muted" style={{ fontSize: 13 }}>{v.reason}</div>}
+      <button className="btn sm" style={{ marginTop: 10 }} onClick={() => { onOpen(v.id); }}>Read</button>
+    </div>
+  );
 }
 
 /** Days Mímir planned: each entry as it is on the calendar now (moved, done or removed since). */

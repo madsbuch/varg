@@ -16,7 +16,8 @@ import { z } from "zod";
 import { BlobInfoSchema, parseAs } from "./schema";
 import { inTauri, kvGet, kvSet } from "./kv";
 
-export type BlobStore = "tracks" | "clips";
+/** Generated audio ("tracks", "clips"), and the library's documents (Spec: DOC-1). */
+export type BlobStore = "tracks" | "clips" | "documents";
 
 export interface BlobMeta {
   key: string;
@@ -50,7 +51,7 @@ async function rustInfo(store: BlobStore, key: string): Promise<BlobMeta | undef
 }
 
 /** A blob as standard base64, encoded natively (FileReader), not byte by byte. */
-function toBase64(blob: Blob): Promise<string> {
+export function toBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {

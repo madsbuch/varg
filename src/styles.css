@@ -2857,3 +2857,17 @@ button.form-tile:active, button.form-curve:active { background: var(--panel-2); 
 .trend-bar.on { opacity: 1; }
 .trend-cross { stroke: var(--muted); stroke-width: 1; }
 .trend-empty { padding: 40px 0; text-align: center; color: var(--muted); font-size: 13px; }
+.mimir-thesis-title { font-weight: 700; font-size: 16px; margin: 2px 0 4px; }
+
+/* The training thesis and the document library (views/Lore.tsx). */
+.thesis-meta { font-size: 12px; color: var(--muted); letter-spacing: 0.04em; margin-bottom: 6px; }
+.thesis-title { margin: 0 0 8px; font-size: 19px; }
+.thesis-edit { width: 100%; min-height: 50vh; font: inherit; font-size: 14px; line-height: 1.5; resize: vertical; }
+.doc-out { color: var(--gold); font-weight: 600; }
+.doc-values { padding: 4px 14px; }
+.doc-value { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.doc-value:last-child { border-bottom: 0; }
+.doc-value-name { min-width: 0; }
+.doc-value-ref { color: var(--muted); font-size: 12px; }
+.doc-value-v { text-align: right; flex-shrink: 0; font-weight: 600; }
+.doc-image { width: 100%; border-radius: var(--radius); border: 1px solid var(--line); }

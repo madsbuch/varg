@@ -14,7 +14,7 @@ use serde::Deserialize;
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use tauri::{Manager, Runtime, State};
-use varg_store::model::{BlobInfo, CalendarEntry, Chat, ChatEntry, Memory, ChatItem, ChatMessage, Exercise, PersonalRecord, SavedProgram, Session, Snapshot};
+use varg_store::model::{BlobInfo, CalendarEntry, Chat, ChatEntry, LibraryDocument, Memory, ThesisVersion, ChatItem, ChatMessage, Exercise, PersonalRecord, SavedProgram, Session, Snapshot};
 use varg_store::Store;
 
 /// The file the old SQL plugin used (`sqlite:varg.db` under the app config
@@ -42,6 +42,10 @@ pub fn commands<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send +
         store_save_calendar_entry,
         store_delete_calendar_entry,
         store_save_memory,
+        store_save_thesis_version,
+        store_delete_thesis_version,
+        store_save_document,
+        store_delete_document,
         store_delete_memory,
         store_delete_chat,
         store_save_chat_item,
@@ -131,6 +135,26 @@ pub fn store_save_calendar_entry(state: State<'_, Storage>, entry: CalendarEntry
 #[tauri::command]
 pub fn store_delete_calendar_entry(state: State<'_, Storage>, id: String) -> Res<()> {
     store(&state)?.delete_calendar_entry(&id).map_err(err)
+}
+
+#[tauri::command]
+pub fn store_save_thesis_version(state: State<'_, Storage>, version: ThesisVersion) -> Res<()> {
+    store(&state)?.save_thesis_version(&version).map_err(err)
+}
+
+#[tauri::command]
+pub fn store_delete_thesis_version(state: State<'_, Storage>, id: String) -> Res<()> {
+    store(&state)?.delete_thesis_version(&id).map_err(err)
+}
+
+#[tauri::command]
+pub fn store_save_document(state: State<'_, Storage>, document: LibraryDocument) -> Res<()> {
+    store(&state)?.save_document(&document).map_err(err)
+}
+
+#[tauri::command]
+pub fn store_delete_document(state: State<'_, Storage>, id: String) -> Res<()> {
+    store(&state)?.delete_document(&id).map_err(err)
 }
 
 #[tauri::command]

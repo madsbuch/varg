@@ -9,7 +9,22 @@ import { formatSeconds, kmFromMeters, roundW } from "../lib/units";
 import { MusicScreen, type MusicRoute } from "./Music";
 import { useBackHandler } from "../lib/back";
 import { scrollContentTop } from "../lib/scroll";
-import { IconMusic } from "../components/icons";
+import { IconDocument, IconMusic, IconTarget } from "../components/icons";
+import { takeLoreRequest, type LoreRoute } from "../lib/nav";
+import { DocumentScreen, DocumentsScreen, ThesisScreen, ThesisVersionScreen } from "./Lore";
+import { currentThesis, thesisVersions } from "../lib/thesis";
+
+type Route = MusicRoute | LoreRoute;
+const isLore = (r: Route): r is LoreRoute => r.page === "thesis" || r.page === "thesis-version" || r.page === "documents" || r.page === "document";
+
+/** The stack a request from Mímir opens: a version or a document over its list, so Back lands there. */
+function initialStack(): Route[] {
+  const r = takeLoreRequest();
+  if (!r) return [];
+  if (r.page === "thesis-version") return [{ page: "thesis" }, r];
+  if (r.page === "document") return [{ page: "documents" }, r];
+  return [r];
+}
 
 const CATEGORIES: (Category | "all")[] = [
   "all",
@@ -29,8 +44,9 @@ const METRIC_LABEL: Record<Exercise["metric"], string> = {
 };
 
 /**
- * Lore: the exercise library, and the music library inside it. A part of
- * the Saga (its header comes from there), not a tab of its own.
+ * Lore: the training thesis, the document library, the music library and
+ * the exercise library. A part of the Saga (its header comes from there),
+ * not a tab of its own.
  */
 export default function Library({ header }: { header: ReactNode }) {
   const { data } = useApp();
@@ -38,8 +54,8 @@ export default function Library({ header }: { header: ReactNode }) {
   const [cat, setCat] = useState<Category | "all">("all");
   const [open, setOpen] = useState<Exercise | null>(null);
   // The music library's screens, as a stack on top of this page: Back pops one (Spec: SKP-2).
-  const [stack, setStack] = useState<MusicRoute[]>([]);
-  const push = useCallback((r: MusicRoute) => { setStack((st) => [...st, r]); }, []);
+  const [stack, setStack] = useState<Route[]>(initialStack);
+  const push = useCallback((r: Route) => { setStack((st) => [...st, r]); }, []);
   const pop = useCallback(() => { setStack((st) => st.slice(0, -1)); }, []);
   useBackHandler(stack.length > 0, useCallback(() => { pop(); return true; }, [pop]));
   const route = stack[stack.length - 1];
@@ -60,12 +76,44 @@ export default function Library({ header }: { header: ReactNode }) {
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [data.exercises, q, cat]);
 
+  const thesis = currentThesis(data);
+  const docs = data.documents;
+  const reading = docs.filter((d) => d.status === "pending").length;
+  const failed = docs.filter((d) => d.status === "error").length;
+
+  if (route && isLore(route)) {
+    if (route.page === "thesis") return <ThesisScreen push={push} pop={pop} />;
+    if (route.page === "thesis-version") return <ThesisVersionScreen id={route.id} pop={pop} />;
+    if (route.page === "documents") return <DocumentsScreen push={push} pop={pop} />;
+    return <DocumentScreen id={route.id} pop={pop} />;
+  }
   if (route) return <MusicScreen route={route} push={push} pop={pop} />;
 
   return (
     <div className="screen">
       {header}
 
+      {/* Spec: THS-4, DOC-7 */}
+      <button className="list-item" style={{ marginBottom: 8 }} onClick={() => { push({ page: "thesis" }); }}>
+        <IconTarget width={24} height={24} style={{ flexShrink: 0 }} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="title">Training thesis</div>
+          <div className="sub">{thesis ? `${thesis.title} · v${thesisVersions(data).length}` : "None yet · Mímir writes it with you"}</div>
+        </div>
+        <span className="chip">›</span>
+      </button>
+      <button className="list-item" style={{ marginBottom: 8 }} onClick={() => { push({ page: "documents" }); }}>
+        <IconDocument width={24} height={24} style={{ flexShrink: 0 }} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="title">Documents</div>
+          <div className="sub">
+            {docs.length === 0 ? "Blood tests · scans · letters" : `${docs.length} document${docs.length === 1 ? "" : "s"}`}
+            {reading > 0 && ` · ${reading} reading`}
+            {failed > 0 && <span style={{ color: "var(--danger)" }}> · {failed} not read</span>}
+          </div>
+        </div>
+        <span className="chip">›</span>
+      </button>
       <button className="list-item" style={{ marginBottom: 12 }} onClick={() => { push({ page: "music" }); }}>
         <IconMusic width={24} height={24} style={{ flexShrink: 0 }} />
         <div style={{ flex: 1 }}>

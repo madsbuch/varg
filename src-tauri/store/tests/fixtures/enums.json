@@ -74,5 +74,27 @@
     "forTime",
     "ride",
     "logged"
+  ],
+  "author": [
+    "mimir",
+    "you"
+  ],
+  "docKind": [
+    "lab",
+    "imaging",
+    "report",
+    "note",
+    "other"
+  ],
+  "docStatus": [
+    "pending",
+    "ready",
+    "error"
+  ],
+  "valueFlag": [
+    "low",
+    "high",
+    "normal",
+    "unknown"
   ]
 }

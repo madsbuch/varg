@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { resumeDocuments } from "./lib/documents";
 import { useApp } from "./lib/app-context";
 import { useKvFailure, useUnreadableSettings } from "./lib/kv";
 import { importWebViewAudio, useAudioImportProblem } from "./lib/blobs";
@@ -271,7 +272,7 @@ export default function App() {
   // workout) and its own track at once, not the phone's voice until the
   // next launch (Spec: MIM-15). A failure surfaces where it matters: the
   // Settings count and the player's "phone voice for N lines" note.
-  const { data } = useApp();
+  const { data, update } = useApp();
   const programs = data.programs;
   const exercises = data.exercises;
   const firstPass = useRef(true);
@@ -303,6 +304,17 @@ export default function App() {
       document.removeEventListener("visibilitychange", resume);
     };
   }, []);
+
+  // Documents whose reading was cut short (a relaunch, going off screen)
+  // are read again whenever Varg is on screen (Spec: DOC-4).
+  const documents = data.documents;
+  const [onScreen, setOnScreen] = useState(0);
+  useEffect(() => {
+    const back = () => { if (document.visibilityState === "visible") setOnScreen((n) => n + 1); };
+    document.addEventListener("visibilitychange", back);
+    return () => { document.removeEventListener("visibilitychange", back); };
+  }, []);
+  useEffect(() => { resumeDocuments(documents, update); }, [documents, update, onScreen]);
 
   // Every tab starts at the top — scroll position must not leak between
   // screens sharing the one scroll container.

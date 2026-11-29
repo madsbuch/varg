@@ -365,7 +365,8 @@ joints and makes limbs shrink in the intermediate frames.
   blocks on the same song are one booking (`mergeRepeats`), so a song
   never crossfades into itself.
 - **The tabs.** Den (the calendar), Hunt (the programs), Mímir, Saga (Log,
-  Form, Records and Lore: the exercise library with the music library inside).
+  Form, Records and Lore: the training thesis, the document library, the
+  music library and the exercise library, each page on the Lore's stack).
   Skipan is not a tab: it is the gear on the right of every screen's header
   (`ScreenHeader` / `SettingsGear`, SKP-1; Dial's ENT-3 and ENT-4 waived).
 - **One header.** Every screen's header is `ScreenHeader`: an optional
@@ -490,6 +491,28 @@ joints and makes limbs shrink in the intermediate frames.
   service queues every beat with its time, so a locked phone still gets
   the right reading. A metric goes into form.ts, never into a screen or
   into Mímir's prompt as arithmetic.
+- **The thesis.** [`src/lib/thesis.ts`](src/lib/thesis.ts),
+  .spec/thesis.json (adapted from Tally's manuals, madsbuch/tally): the
+  principles the training follows, one Markdown page. Every edit is a new
+  row of `thesis_versions` (`AppData.thesis`), never an update; the newest
+  is followed. Mímir writes the whole page with `write_thesis` only when the
+  owner asked or agreed, and every chat's instructions carry it in full
+  (`thesisBlock`): plan by it, say when departing, argue a change with
+  numbers. The owner edits it by hand in the Lore (a version of its own,
+  `editedBy: "you"`, which Mímir keeps as written).
+- **Documents.** [`src/lib/documents.ts`](src/lib/documents.ts),
+  .spec/library.json (adapted from Tally's document library): a photo or
+  PDF is filed at once (bytes in `blobs`, store "documents"; the row in
+  `documents`) and read in the background, once, by the reading model
+  (Skipan → Mímir, else Mímir's model) through `askAboutFile`: images as
+  `image_url`, PDFs as OpenRouter `file` parts, which OpenRouter parses.
+  The answer is read loosely (`readAnswer`) into the strict stored shape:
+  values exactly as printed, never interpreted. Reading holds the foreground
+  service like an answer (`holdAnswer` is counted, so the two overlap); cut
+  short off screen it stays pending and App resumes it on screen. Mímir has
+  an index in its instructions (`documentLines`) and `get_document`;
+  numeric values are markers over time (`markers`), in the Form's Blood
+  section and in `get_progress`. Mímir is a trainer here: never diagnose.
 - **Progress.** [`src/lib/progress.ts`](src/lib/progress.ts) is every
   tracked metric as a dated series over all the history (`METRICS`,
   `seriesOf`), each lift as its best Epley estimate per session

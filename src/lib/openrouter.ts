@@ -22,16 +22,23 @@ export interface MimirSettings {
   apiKey: string;
   /** Empty until the owner picks one: there is no default (Spec: counsel.SET-3). */
   model: string;
+  /** The model that reads documents (images, PDFs); empty: Mímir's own (Spec: DOC-2). */
+  readModel?: string;
 }
 
 /** The stored settings. Unreadable or missing fields fall back, field by field. */
 export function loadMimirSettings(): MimirSettings {
-  const stored = kvRead(SETTINGS_KEY, z.strictObject({ apiKey: z.string(), model: z.string() }));
-  return { apiKey: stored?.apiKey.trim() ?? "", model: stored?.model.trim() ?? "" };
+  const stored = kvRead(SETTINGS_KEY, z.strictObject({ apiKey: z.string(), model: z.string(), readModel: z.string().optional() }));
+  return { apiKey: stored?.apiKey.trim() ?? "", model: stored?.model.trim() ?? "", readModel: stored?.readModel?.trim() ?? "" };
 }
 
 export function saveMimirSettings(s: MimirSettings): void {
-  kvSet(SETTINGS_KEY, JSON.stringify({ apiKey: s.apiKey.trim(), model: s.model.trim() }));
+  kvSet(SETTINGS_KEY, JSON.stringify({ apiKey: s.apiKey.trim(), model: s.model.trim(), readModel: s.readModel?.trim() ?? "" }));
+}
+
+/** The model documents are read with: the reading model, else Mímir's. */
+export function readingModel(s: MimirSettings): string {
+  return s.readModel !== undefined && s.readModel !== "" ? s.readModel : s.model;
 }
 
 /** What still keeps Mímir from answering, as a label; null when nothing does. */
@@ -77,6 +84,7 @@ const ModelListSchema = z.object({
       id: z.string().min(1),
       name: z.string().nullish(),
       supported_parameters: z.array(z.string()).nullish(),
+      architecture: z.object({ input_modalities: z.array(z.string()).nullish() }).nullish(),
       pricing: z.object({ prompt: PriceSchema, completion: PriceSchema }).nullish(),
     }),
   ),
@@ -176,6 +184,42 @@ export async function complete(
     : { role: "assistant", content: m.content ?? null, model };
 }
 
+/**
+ * One question about a file: the system's instructions, the owner's words,
+ * and the file as a data URL (an image, or a PDF that OpenRouter parses).
+ * Returns the answer's text.
+ */
+// Spec: DOC-2
+export async function askAboutFile(
+  settings: MimirSettings,
+  model: string,
+  system: string,
+  text: string,
+  file: { dataUrl: string; mediaType: string; filename: string },
+): Promise<string> {
+  if (settings.apiKey.trim() === "") throw new OpenRouterError("No OpenRouter key · Skipan → Mímir", "key");
+  if (model.trim() === "") throw new OpenRouterError("No model · Skipan → Mímir", "model");
+  const part = file.mediaType === "application/pdf"
+    ? { type: "file", file: { filename: file.filename, file_data: file.dataUrl } }
+    : { type: "image_url", image_url: { url: file.dataUrl } };
+  const res = await send(`${BASE}/chat/completions`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${settings.apiKey.trim()}`, "Content-Type": "application/json", "X-Title": "Varg" },
+    body: JSON.stringify({
+      model,
+      messages: [{ role: "system", content: system }, { role: "user", content: [{ type: "text", text }, part] }],
+    }),
+  });
+  const raw = await res.clone().text().catch(() => "");
+  const refused = await refusal(res);
+  if (refused) throw refused;
+  const answer = parseJsonAs(AnswerSchema, raw, "response");
+  if (!answer.ok) throw new OpenRouterError(`OpenRouter answered in an unexpected shape: ${answer.problems.slice(0, 3).join("; ")}`, "other");
+  const content = answer.value.choices[0]?.message.content;
+  if (content === undefined || content === null || content.trim() === "") throw new OpenRouterError("The model returned nothing for the document", "other");
+  return content;
+}
+
 /** Check a key with OpenRouter: accepted, or why not (Spec: counsel.SET-2). */
 export async function checkKey(apiKey: string): Promise<{ ok: true; label: string | undefined } | { ok: false; why: string }> {
   try {
@@ -201,6 +245,8 @@ export interface ModelInfo {
   outPerM: number | undefined;
   /** It can call tools. Mímir cannot work without them. */
   tools: boolean;
+  /** It reads images: it can read a photographed document. */
+  vision: boolean;
 }
 
 /** OpenRouter sends a price per token as a decimal string; per million, or unknown. */
@@ -232,6 +278,7 @@ export async function listModels(): Promise<ModelInfo[]> {
     inPerM: perMillion(m.pricing?.prompt),
     outPerM: perMillion(m.pricing?.completion),
     tools: m.supported_parameters?.includes("tools") === true,
+    vision: m.architecture?.input_modalities?.includes("image") === true,
   }));
 }
 

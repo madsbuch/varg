@@ -347,8 +347,8 @@ describe("settings", () => {
     expect(perMillion("0.000003")).toBeCloseTo(3);
     expect(perMillion("-1")).toBeUndefined();
     const models: ModelInfo[] = [
-      { id: "anthropic/claude", name: "Claude", provider: "Anthropic", inPerM: 3, outPerM: 15, tools: true },
-      { id: "openai/gpt", name: "GPT", provider: "OpenAI", inPerM: 1, outPerM: 4, tools: true },
+      { id: "anthropic/claude", name: "Claude", provider: "Anthropic", inPerM: 3, outPerM: 15, tools: true, vision: false },
+      { id: "openai/gpt", name: "GPT", provider: "OpenAI", inPerM: 1, outPerM: 4, tools: true, vision: false },
     ];
     expect(searchModels(models, "anthropic").map((m) => m.id)).toEqual(["anthropic/claude"]);
     expect(searchModels(models, "gpt").map((m) => m.id)).toEqual(["openai/gpt"]);

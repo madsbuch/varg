@@ -1,0 +1,57 @@
+{
+  "$schema": "https://raw.githubusercontent.com/madsbuch/better-github/main/schema/spec.schema.json",
+  "title": "Document library",
+  "summary": "Blood tests, scan reports and letters, read when added so Mímir and the Form can use them.",
+  "order": 8,
+  "description": "Adapted from Tally's document library (madsbuch/tally, .spec/coach/library.json): a document is filed at once and read in the background, once; from then on Mímir works from what was read. Varg adds the markers over time: a blood value measured twice is a trend.",
+  "stories": [
+    {
+      "id": "DOC-US-1",
+      "as": "someone who has blood tests taken",
+      "want": "to add the results and have my trainer and my Form know them",
+      "soThat": "training and recovery are judged with what my blood says too",
+      "requirements": ["#DOC-1", "#DOC-2", "#DOC-5", "#DOC-6", "#DOC-7"]
+    }
+  ],
+  "requirements": [
+    {
+      "id": "DOC-1",
+      "text": "A document is a photo or a PDF of at most `library.max-bytes`, kept on the device; it is in the library the moment it is added, and reading it happens in the background."
+    },
+    {
+      "id": "DOC-2",
+      "text": "A document is read by a model that can see it (the reading model chosen in Skipan → Mímir, else Mímir's own) when it is added, and again only on a retry or after an interrupted read: a title, its kind, the date printed on it, a summary, and every value exactly as printed with unit, reference range and flag."
+    },
+    {
+      "id": "DOC-3",
+      "text": "Reading a document holds the app on like an answer does; a read cut short by going off screen stays pending, one that failed on screen shows in red with why and Retry."
+    },
+    {
+      "id": "DOC-4",
+      "text": "Pending documents are read again whenever Varg is on screen, after a relaunch too."
+    },
+    {
+      "id": "DOC-5",
+      "text": "Every chat with Mímir carries an index of the library (date, title, what is out of range), Mímir reads a document in full with a tool, and is told to speak about it as a trainer, never to diagnose, and to say when something warrants a doctor.",
+      "related": ["#FRM-6"]
+    },
+    {
+      "id": "DOC-6",
+      "text": "Every value that is a plain number becomes a marker over time, one per name and unit, shown in the Form (out-of-range markers first, each opening its history) and given to Mímir with its progress.",
+      "related": ["#FRM-9", "#FRM-10"]
+    },
+    {
+      "id": "DOC-7",
+      "text": "The library is a page in the Saga's Lore: each document with its date, kind and state; one opens to what was read off it, its photo, Retry and Delete."
+    }
+  ],
+  "values": [
+    {
+      "id": "library.max-bytes",
+      "type": "number",
+      "value": 15728640,
+      "unit": "bytes",
+      "description": "The largest document added (15 MB)."
+    }
+  ]
+}

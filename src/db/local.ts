@@ -10,6 +10,8 @@ import type {
   Chat,
   ChatEntry,
   Memory,
+  ThesisVersion,
+  LibraryDocument,
   ChatItem,
   ChatMessage,
   Exercise,
@@ -91,6 +93,30 @@ export class LocalStoragePersistence implements Persistence {
 
   deleteCalendarEntry(id: string): Promise<void> {
     this.cache = { ...this.cache, calendar: this.cache.calendar.filter((e) => e.id !== id) };
+    this.flush();
+    return Promise.resolve();
+  }
+
+  saveThesisVersion(version: ThesisVersion): Promise<void> {
+    this.cache = { ...this.cache, thesis: this.upsert(this.cache.thesis, version) };
+    this.flush();
+    return Promise.resolve();
+  }
+
+  deleteThesisVersion(id: string): Promise<void> {
+    this.cache = { ...this.cache, thesis: this.cache.thesis.filter((t) => t.id !== id) };
+    this.flush();
+    return Promise.resolve();
+  }
+
+  saveDocument(document: LibraryDocument): Promise<void> {
+    this.cache = { ...this.cache, documents: this.upsert(this.cache.documents, document) };
+    this.flush();
+    return Promise.resolve();
+  }
+
+  deleteDocument(id: string): Promise<void> {
+    this.cache = { ...this.cache, documents: this.cache.documents.filter((d) => d.id !== id) };
     this.flush();
     return Promise.resolve();
   }

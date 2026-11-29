@@ -1,5 +1,5 @@
 use super::*;
-use crate::model::{Category, Recovery, ChatItem, ChatMessage, GearId, Intensity, Level, Metric, MusicProfile, PerSide, Plan, PrKind, SetId, Side, Template};
+use crate::model::{Author, DocKind, DocStatus, DocumentValue, LibraryDocument, ThesisVersion, ValueFlag, Category, Recovery, ChatItem, ChatMessage, GearId, Intensity, Level, Metric, MusicProfile, PerSide, Plan, PrKind, SetId, Side, Template};
 use std::path::PathBuf;
 
 fn temp_db(name: &str) -> PathBuf {
@@ -69,13 +69,13 @@ fn fresh_database_records_the_versions_drizzle_files_map_to() {
     for (_, v) in DRIZZLE_TO_DIESEL {
         assert!(versions.iter().any(|x| x == v), "migration {v} not recorded: {versions:?}");
     }
-    assert_eq!(versions.len(), 9);
+    assert_eq!(versions.len(), 10);
 }
 
 #[test]
 fn schema_matches_migrations() {
     let store = Store::open_in_memory().expect("open");
-    let expect: [(&str, &[&str]); 13] = [
+    let expect: [(&str, &[&str]); 15] = [
         ("exercises", &["id", "name", "category", "metric", "muscles", "built_in", "guide"]),
         ("personal_records", &["id", "exercise_id", "kind", "value", "reps", "date", "session_id", "note", "manual"]),
         ("session_entries", &["id", "session_id", "exercise_id", "position", "note"]),
@@ -88,6 +88,8 @@ fn schema_matches_migrations() {
         ("mimir_messages", &["id", "seq", "body", "chat_id"]),
         ("mimir_chats", &["id", "title", "created_at", "answering"]),
         ("mimir_memories", &["id", "text", "created_at"]),
+        ("thesis_versions", &["id", "written_at", "edited_by", "title", "body", "reason"]),
+        ("documents", &["id", "created_at", "document_date", "title", "kind", "note", "filename", "media_type", "summary", "values_json", "status", "error", "model"]),
         ("blobs", &["store", "key", "title", "mime", "created_at", "bytes"]),
     ];
     store
@@ -114,6 +116,8 @@ fn schema_matches_migrations() {
             mimir_chats::table.select(ChatRow::as_select()).load(c)?;
             mimir_memories::table.select(MemoryRow::as_select()).load(c)?;
             calendar::table.select(CalendarRow::as_select()).load(c)?;
+            thesis_versions::table.select(ThesisRow::as_select()).load(c)?;
+            documents::table.select(DocumentRow::as_select()).load(c)?;
             blobs::table.select(BlobRow::as_select()).load(c)?;
             Ok(())
         })
@@ -358,6 +362,59 @@ fn an_exercise_mimir_created_keeps_its_guide() {
     assert!(serde_json::from_str::<crate::model::Bend>("-1").is_ok());
 }
 
+// Spec: THS-1
+#[test]
+fn every_thesis_version_is_kept_in_the_order_written() {
+    let store = Store::open_in_memory().expect("open");
+    let v = |id: &str, at: &str, by: Author| ThesisVersion {
+        id: id.into(),
+        written_at: at.into(),
+        edited_by: by,
+        title: "Engine first".into(),
+        body: format!("## Principles\n- version {id}"),
+        reason: Some("asked".into()),
+    };
+    store.save_thesis_version(&v("t2", "2026-11-29T10:00:00Z", Author::You)).expect("t2");
+    store.save_thesis_version(&v("t1", "2026-11-29T09:00:00Z", Author::Mimir)).expect("t1");
+    assert_eq!(store.load().expect("load").thesis, vec![v("t1", "2026-11-29T09:00:00Z", Author::Mimir), v("t2", "2026-11-29T10:00:00Z", Author::You)]);
+}
+
+// Spec: DOC-1, DOC-2
+#[test]
+fn a_document_keeps_what_was_read_off_it_and_a_bad_row_is_named() {
+    let store = Store::open_in_memory().expect("open");
+    let d = LibraryDocument {
+        id: "doc-1".into(),
+        created_at: "2026-11-29T10:00:00Z".into(),
+        document_date: Some("2026-11-20".into()),
+        title: "Blood panel".into(),
+        kind: DocKind::Lab,
+        note: None,
+        filename: "panel.pdf".into(),
+        media_type: "application/pdf".into(),
+        summary: Some("Ferritin low.".into()),
+        values: vec![DocumentValue { name: "Ferritin".into(), value: "18".into(), unit: "µg/L".into(), reference: "30-400".into(), flag: ValueFlag::Low }],
+        status: DocStatus::Ready,
+        error: None,
+        model: Some("a/m".into()),
+    };
+    store.save_document(&d).expect("save");
+    assert_eq!(store.load().expect("load").documents, vec![d.clone()]);
+    store.save_document(&LibraryDocument { status: DocStatus::Error, error: Some("HTTP 500".into()), ..d.clone() }).expect("update");
+    assert_eq!(store.load().expect("load").documents[0].status, DocStatus::Error);
+    store
+        .with(|c| {
+            diesel::sql_query("UPDATE documents SET kind = 'xray'").execute(c)?;
+            Ok(())
+        })
+        .expect("break");
+    let snap = store.load().expect("load");
+    assert!(snap.documents.is_empty());
+    assert!(snap.problems.iter().any(|p| p.contains("document doc-1: kind")));
+    store.delete_document("doc-1").expect("delete");
+    assert!(store.load().expect("load").problems.is_empty());
+}
+
 // Spec: CAL-1, CAL-4
 #[test]
 fn the_calendar_keeps_its_days_in_order_and_one_offs_are_marked() {
@@ -455,6 +512,12 @@ fn wire_fixture_decodes_and_round_trips() {
     }
     for m in &sent.mimir_memories {
         store.save_memory(m).expect("memory");
+    }
+    for t in &sent.thesis {
+        store.save_thesis_version(t).expect("thesis");
+    }
+    for d in &sent.documents {
+        store.save_document(d).expect("document");
     }
     for chat in &sent.mimir_chats {
         store.save_chat(chat).expect("chat");
@@ -592,6 +655,10 @@ fn enums_match_the_app() {
     check::<PerSide>("perSide", &get("perSide"), 2);
     check::<SetId>("setId", &get("setId"), 3);
     check::<GearId>("gearId", &get("gearId"), 22);
+    check::<Author>("author", &get("author"), 2);
+    check::<DocKind>("docKind", &get("docKind"), 5);
+    check::<DocStatus>("docStatus", &get("docStatus"), 3);
+    check::<ValueFlag>("valueFlag", &get("valueFlag"), 4);
     let kinds: Vec<String> = get("planKind").into_iter().filter_map(|v| v.as_str().map(str::to_owned)).collect();
     let rust_kinds: Vec<String> = [
         Plan::Interval { stations: vec![], work: 0, rest: 0, rounds: 0, note: None },

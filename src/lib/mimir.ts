@@ -40,6 +40,8 @@ import { errorText } from "./http";
 import { uid, upsertExercise } from "./store";
 import { addDays, dayLabel, dayOf, entriesOn, entryTemplate, isDone, withEntry, withoutEntry } from "./calendar";
 import { currentForm, formProblems, progressInput } from "./form-now";
+import { currentThesis, THESIS_LENGTH, thesisVersions, withThesis } from "./thesis";
+import { libraryOrder, markers } from "./documents";
 import { progressTable } from "./progress";
 import { z } from "zod";
 import {
@@ -318,12 +320,18 @@ You do two things.
 
 2. RECOMMEND. When asked what to do (today, this week), look at the facts first: get_history, get_records, get_readiness, get_form, list_workouts. Weigh recent load, what has been neglected, sleep/HRV/Body Battery, and progress. Recommend with recommend_workout (a card that opens the workout). Prefer the library's workouts; propose a new program only when nothing fits. Name the numbers from the history that drove the choice.
 
-You change the app only through save_program, create_exercise, schedule, unschedule, remember, forget and open; never by any other means. open shows the owner a screen or a workout, when they ask to see it.
+You change the app only through save_program, create_exercise, schedule, unschedule, write_thesis, remember, forget and open; never by any other means. open shows the owner a screen or a workout, when they ask to see it.
 
 NEW EXERCISES. When a program needs a movement the catalogue does not have (a SkiErg, say), create it with create_exercise, after the owner asked for it or agreed: its name, category, metric, muscles, up to four short cues, the gear it needs, and an animation you author. Use the new id in programs in a later step, after create_exercise answered. Never use a near miss (Air Boxing for a SkiErg); create the right one. To fix one you created, pass its id as replaces (same metric). The app's own exercises cannot be changed.
 THE ANIMATION. A stage of 100 × 100, x to the right, y down; the ground line is y=90 and feet and hands that touch the ground stand at y=88. The figure faces right. One skeleton: torso 23 (from the hip up, tilted by lean in degrees: 0 upright, 90 lying face down to the right, negative leaning back), arms 12+12 from the shoulder, legs 17+17 from the hip. You give key poses; the app eases between them and solves elbows and knees. Each key: {at (0..1 of the loop), hip [x,y], lean, feet [[far],[near]], hands [[far],[near]], headLean?, spine?, legProjection?}. The far limbs are drawn lighter behind. knees and elbows ([far, near], each 1 or -1) say which way each joint bends for the whole loop: with a limb pointing down, -1 puts the joint forward (right); pointing up, 1 does. Rules, checked before anything is saved: the first key at 0, the last at 1 and equal to the first (a seamless loop, recovery included); every hand within 24 of the shoulder and every foot within 34 of the hip in every frame; everything within 2..98 on the stage and nothing below y=90; supporting hands and feet stay planted; no joint snaps between frames (add a key in between). dur is seconds per loop. props draw what the figure works with, the same in every frame: {"kind":"bar"} (a barbell at the near hand), {"kind":"ball"}, {"kind":"kettlebell"}, {"kind":"cable","anchor":[x,y]} (a handle line from each hand to the anchor: an erg, a pulley), {"kind":"line","from":[x,y],"to":[x,y]} (a fixed part of a machine). An air squat that passes the rules: ${JSON.stringify(EXAMPLE_MOTION)}
 
 FORM. get_form is the owner's measured state, computed by the app from Garmin (a year of days, the watch's activities and their files) and Varg's own strap: resting HR, HRV, sleep, sleeping HR, respiration and stress, each against the owner's own 28-day median (and HRV against Garmin's balanced band); VO2max (running and cycling) and its 90-day change; FTP, the estimate from the best 20 minutes of the last 42 days, W/kg and the power curve; efficiency factor (W per beat on steady rides, metres per minute per beat on runs) and its change over the last 4 weeks against the 8 before; aerobic decoupling per effort (output per beat, first half against second; under 5 % on a steady effort is a sound base; judge only efforts marked steady, vi at most 1.10); heart-rate recovery (the strap's drop in the 60 s after a Varg workout, and the watch's recovery HR per activity); training load (acute = last 7 days, chronic = weekly average of 28; a ratio over 1.5 is a spike); intensity minutes; weight, Fitness Age; flags (short labels for what is out of range); and a day-by-day table. When the owner asks about their engine, recovery or readiness, read it and quote its numbers with their dates. PROGRESS: get_progress is the same record month by month, as far back as it goes (Garmin's history is backfilled to its start), plus each lift's estimated 1RM per month from the sets logged in Varg. For "am I improving", "since summer", "this year" read it and compare the months the owner means; say how far back the record goes when it is shorter than asked. Never estimate what it measures, and never fill a gap with general advice: say plainly what is missing (no strap recovery yet, no steady ride in 4 weeks, Garmin not synced) and what would measure it. A metric the app does not track is not one to promise.
+
+THE THESIS. The training thesis is the plan's principles that you and the owner follow: what the training is for, its priorities, its rules (what is trained and what is not, the order of a gym day, which days are recovery), how hard and how much, and what would change it. It is the owner's, written by you with them. Plan, program and recommend by it; when what you suggest departs from it, say so and why. When the numbers (get_form, get_progress) argue against it, say so with the numbers and propose the change; never drift from it silently. When the owner sets out how they want to train, or agrees to a principle you proposed, write it into the thesis with write_thesis: the WHOLE thesis each time (it replaces the last version, which is kept), in Markdown, tight (headings and short lines, at most ${THESIS_LENGTH} characters), with a one-line reason. Write it only when the owner asked or agreed. A version the owner edited by hand (editedBy "you") is their words: keep them as written unless they ask you to change them. Memories hold single facts about the owner; the thesis holds the principles.
+${thesisBlock(data)}
+
+DOCUMENTS. The owner's library holds blood tests, scan reports and letters, read when added: each has a date, a summary and every value as printed with its reference range and flag. Read one with get_document before you speak about it; get_progress has every numeric marker over time. Quote values with their units, dates and reference ranges. You are a trainer, not a doctor: say what a value means for training and recovery, name what is out of range, and when something warrants a doctor, say so plainly; never diagnose. The library now:
+${documentLines(data)}
 
 THE CALENDAR. The Den shows today and the coming days from the workout calendar. When the owner plans days with you (a week, tomorrow), read get_calendar first, then put the workouts on their days: schedule for programs that are in the Hunt, or save_program with day for a one-off made for that day (it lives on the calendar only, never in the Hunt; prefer it to cluttering the Hunt with programs for a single day). One entry per workout; a rest day needs none. A note is a short label ("Aerobic base flush"), not a sentence. To move a workout, unschedule it and schedule it on the new day. Plan only when asked or agreed; describe the plan in a few lines after, the calendar card shows the days.
 
@@ -368,7 +376,7 @@ const PROGRAM_PARAMS = {
 };
 
 /** The screens open can show, by the names the owner knows them by. */
-const SCREENS = ["den", "hunt", "saga", "form", "records", "lore", "skipan"] as const;
+const SCREENS = ["den", "hunt", "saga", "form", "records", "lore", "thesis", "documents", "skipan"] as const;
 export type Screen = (typeof SCREENS)[number];
 
 const TOOLS: ToolSpec[] = [
@@ -523,11 +531,43 @@ const TOOLS: ToolSpec[] = [
     type: "function",
     function: {
       name: "open",
-      description: "Show the owner a screen (den: today and the coming days, hunt: workouts, saga: logged sessions, form: the measured form, records, lore: exercise and music library, skipan: settings) or a workout by id, when they ask to see it.",
+      description: "Show the owner a screen (den: today and the coming days, hunt: workouts, saga: logged sessions, form: the measured form, records, lore: exercise and music library, thesis: the training thesis, documents: the document library, skipan: settings) or a workout by id, when they ask to see it.",
       parameters: {
         type: "object",
         properties: { screen: { type: "string", enum: [...SCREENS] }, workoutId: { type: "string" } },
       },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "write_thesis",
+      description: "Write the training thesis, whole: it becomes the version followed from now on (the last is kept). Only when the owner asked or agreed.",
+      parameters: {
+        type: "object",
+        properties: {
+          title: { type: "string", description: "Short: what the training is for, e.g. \"Engine on top of upper-body strength\"." },
+          body: { type: "string", description: "The whole thesis, Markdown." },
+          reason: { type: "string", description: "One line: why it changed now." },
+        },
+        required: ["title", "body", "reason"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "get_thesis_history",
+      description: "Every earlier version of the thesis: when, by whom, why. With id, that version in full.",
+      parameters: { type: "object", properties: { id: { type: "string" } } },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "get_document",
+      description: "One document from the owner's library in full: its date, summary, the owner's note, and every value as printed with unit, reference range and flag.",
+      parameters: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
     },
   },
   {
@@ -578,6 +618,9 @@ const RecommendArgs = z.strictObject({ templateId: z.string().min(1), why: z.str
 const OpenArgs = z.union([z.strictObject({ screen: z.enum(SCREENS) }), z.strictObject({ workoutId: z.string().min(1) })]);
 const RememberArgs = z.strictObject({ text: z.string() });
 const ForgetArgs = z.strictObject({ id: z.string().min(1) });
+const ThesisArgs = z.strictObject({ title: z.string(), body: z.string(), reason: z.string() });
+const ThesisHistoryArgs = z.strictObject({ id: z.string().min(1).optional() });
+const DocumentArgs = z.strictObject({ id: z.string().min(1) });
 const NameArgs = z.strictObject({ title: z.string().trim().min(1).max(60) });
 
 /* The read tools: everything Mímir knows of the data, none of it able to write. */
@@ -744,10 +787,48 @@ function getProgress(data: AppData, args: z.infer<typeof ProgressArgs>): string 
   const t = progressTable(progressInput(data, g), args.months ?? 24, dayOf(Date.now()));
   return JSON.stringify({
     ...t,
+    // Spec: DOC-6
+    bloodMarkers: markers(data.documents).filter((m) => m.points.length > 0).map((m) => ({ name: m.name, unit: m.unit, reference: m.reference, latest: m.latest, flag: m.flag, points: m.points })),
     garminHistory: g.lastSync === undefined
       ? "not connected or never synced"
       : { daysFrom: g.daysFrom ?? g.days[0]?.date, daysComplete: g.daysComplete === true, allActivities: g.activitiesComplete === true, activitiesRead: g.details.filter((d) => d.problem === undefined).length, activities: g.activities.length },
   });
+}
+
+/** The thesis as every chat's instructions carry it: the version followed, in full. */
+// Spec: THS-3
+function thesisBlock(data: AppData): string {
+  const t = currentThesis(data);
+  if (!t) return "There is no thesis yet. When the owner describes how they want to train, offer to write one.";
+  const n = thesisVersions(data).length;
+  return `The thesis followed now (version ${n}, ${t.editedBy === "you" ? "edited by the owner" : "written by you"} ${t.writtenAt.slice(0, 10)}):\n# ${t.title}\n${t.body}`;
+}
+
+/** The library as the instructions carry it: one line per document, what is out of range named. */
+// Spec: DOC-5
+function documentLines(data: AppData): string {
+  const docs = libraryOrder(data.documents);
+  if (docs.length === 0) return "(no documents yet)";
+  return docs.slice(0, 40).map((d) => {
+    const out = d.values.filter((v) => v.flag === "low" || v.flag === "high").map((v) => `${v.name} ${v.value}${v.unit ? ` ${v.unit}` : ""} (${v.flag})`);
+    const state = d.status === "ready" ? `${d.values.length} values${out.length > 0 ? `; out of range: ${out.slice(0, 8).join(", ")}` : ""}` : d.status === "pending" ? "still being read" : `could not be read: ${d.error ?? ""}`;
+    return `- [${d.id}] ${d.documentDate ?? d.createdAt.slice(0, 10)} · ${d.title} (${d.kind}) · ${state}`;
+  }).join("\n");
+}
+
+function getThesisHistory(data: AppData, a: z.infer<typeof ThesisHistoryArgs>): string {
+  const all = thesisVersions(data);
+  if (a.id !== undefined) {
+    const v = all.find((x) => x.id === a.id);
+    return v ? JSON.stringify(v) : JSON.stringify({ ok: false, problem: `no version "${a.id}"` });
+  }
+  return JSON.stringify(all.map((v) => ({ id: v.id, version: v.n, writtenAt: v.writtenAt, editedBy: v.editedBy, title: v.title, reason: v.reason })));
+}
+
+function getDocument(data: AppData, a: z.infer<typeof DocumentArgs>): string {
+  const d = data.documents.find((x) => x.id === a.id);
+  if (!d) return JSON.stringify({ ok: false, problem: `no document "${a.id}"` });
+  return JSON.stringify({ id: d.id, date: d.documentDate, title: d.title, kind: d.kind, status: d.status, error: d.error, note: d.note, summary: d.summary, values: d.values });
 }
 
 function listWorkouts(data: AppData): string {
@@ -964,6 +1045,8 @@ function queryLabel(name: string, json: string): string | null {
     case "get_records": return "Read the records";
     case "get_readiness": return "Read the watch";
     case "get_form": return "Read your form";
+    case "get_thesis_history": return "Read the thesis's history";
+    case "get_document": return "Read a document";
     case "get_progress": {
       const a = parseJsonAs(ProgressArgs, json);
       return `Read your progress · ${a.ok ? (a.value.months ?? 24) : 24} months`;
@@ -1007,6 +1090,19 @@ function runReadOrAction(ctx: TurnContext, name: string, json: string, emit: (it
     case "get_records": return with_(NoArgs, () => getRecords(data));
     case "get_readiness": return with_(NoArgs, () => getReadiness());
     case "get_form": return with_(FormArgs, (a) => getForm(data, a));
+    case "get_thesis_history": return with_(ThesisHistoryArgs, (a) => getThesisHistory(data, a));
+    case "get_document": return with_(DocumentArgs, (a) => getDocument(data, a));
+    // Spec: THS-2, THS-3
+    case "write_thesis":
+      return with_(ThesisArgs, (a) => {
+        const made = withThesis(data, a, "mimir", uid("thesis"), now);
+        if ("problem" in made) return JSON.stringify({ ok: false, saved: false, problem: made.problem });
+        if (made.unchanged) return JSON.stringify({ ok: true, saved: false, problem: "the thesis already says exactly this" });
+        const version = made.version;
+        ctx.update((d) => ({ ...d, thesis: [...d.thesis.filter((t) => t.id !== version.id), version] }));
+        emit({ kind: "thesis", versionId: version.id });
+        return JSON.stringify({ ok: true, saved: true, id: version.id, version: thesisVersions(made.data).length });
+      });
     case "get_progress": return with_(ProgressArgs, (a) => getProgress(data, a));
     case "list_workouts": return with_(NoArgs, () => listWorkouts(data));
     case "get_program": return with_(ProgramIdArgs, (a) => getProgram(data, a));
@@ -1227,6 +1323,9 @@ export const TOOL_LABEL: Readonly<Partial<Record<string, string>>> = {
   get_records: "Reading records",
   get_readiness: "Reading the watch",
   get_form: "Reading your form",
+  get_thesis_history: "Reading the thesis",
+  get_document: "Reading a document",
+  write_thesis: "Writing the thesis",
   get_progress: "Reading your progress",
   list_workouts: "Reading the library",
   get_program: "Reading a program",

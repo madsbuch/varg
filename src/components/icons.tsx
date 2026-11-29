@@ -175,6 +175,16 @@ export const IconBook = (p: P) => (
   </svg>
 );
 
+/** A lab report: a page with its rows of values and a drop. */
+export const IconDocument = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z" />
+    <path d="M14 3v5h5" />
+    <path d="M8 13h5M8 17h4" />
+    <path d="M16.5 12.5c.9 1.2 1.5 2 1.5 2.8a1.5 1.5 0 0 1-3 0c0-.8.6-1.6 1.5-2.8z" />
+  </svg>
+);
+
 export const IconTarget = (p: P) => (
   <svg {...base} {...p}>
     <circle cx="12" cy="12" r="9" />

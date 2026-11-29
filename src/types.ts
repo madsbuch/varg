@@ -14,6 +14,9 @@ import type {
   CalendarEntrySchema,
   ChatSchema,
   MemorySchema,
+  ThesisVersionSchema,
+  LibraryDocumentSchema,
+  DocumentValueSchema,
   ChatMessageSchema,
   EmomStationSchema,
   EmomWarmupSchema,
@@ -134,6 +137,11 @@ export interface ChatEntry<T> {
 export type Chat = z.infer<typeof ChatSchema>;
 /** A note about the owner that every chat with Mímir shares. */
 export type Memory = z.infer<typeof MemorySchema>;
+/** One version of the training thesis. */
+export type ThesisVersion = z.infer<typeof ThesisVersionSchema>;
+/** A document in the library, and one value read off it. */
+export type LibraryDocument = z.infer<typeof LibraryDocumentSchema>;
+export type DocumentValue = z.infer<typeof DocumentValueSchema>;
 
 /** Every chat with Mímir, and every row of each, flat (rows name their chat). */
 export interface MimirChats {
@@ -153,6 +161,10 @@ export interface AppData {
   programs: SavedProgram[];
   /** The workout calendar (lib/calendar.ts). */
   calendar: CalendarEntry[];
+  /** Every version of the training thesis, oldest first (lib/thesis.ts). */
+  thesis: ThesisVersion[];
+  /** The document library: blood tests, reports (lib/documents.ts). */
+  documents: LibraryDocument[];
   /** The conversations with Mímir. */
   mimir: MimirChats;
 }

@@ -12,11 +12,11 @@ use serde_json::Value;
 use crate::legacy::{read_chat_item, read_template};
 
 use crate::model::{
-    enum_from_text, enum_text, BlobInfo, CalendarEntry, Chat, ChatEntry, Guide, Memory, ChatItem, ChatMessage, Exercise, HeartRate, PersonalRecord, SavedProgram, Session,
+    enum_from_text, enum_text, BlobInfo, CalendarEntry, Chat, ChatEntry, DocumentValue, Guide, LibraryDocument, Memory, ChatItem, ChatMessage, Exercise, HeartRate, PersonalRecord, SavedProgram, Session, ThesisVersion,
     SessionEntry, Snapshot, WorkoutSet,
 };
 use crate::schema::{
-    blobs, calendar, exercises, mimir_chats, mimir_items, mimir_memories, mimir_messages, personal_records, programs, session_entries, sessions, settings,
+    blobs, calendar, documents, exercises, mimir_chats, mimir_items, mimir_memories, mimir_messages, personal_records, programs, session_entries, sessions, settings, thesis_versions,
     workout_sets,
 };
 
@@ -167,6 +167,67 @@ struct MessageRow {
     seq: i32,
     body: String,
     chat_id: String,
+}
+
+#[derive(Queryable, Selectable, Insertable, AsChangeset)]
+#[diesel(table_name = thesis_versions, check_for_backend(diesel::sqlite::Sqlite), treat_none_as_null = true)]
+struct ThesisRow {
+    id: String,
+    written_at: String,
+    edited_by: String,
+    title: String,
+    body: String,
+    reason: Option<String>,
+}
+
+#[derive(Queryable, Selectable, Insertable, AsChangeset)]
+#[diesel(table_name = documents, check_for_backend(diesel::sqlite::Sqlite), treat_none_as_null = true)]
+struct DocumentRow {
+    id: String,
+    created_at: String,
+    document_date: Option<String>,
+    title: String,
+    kind: String,
+    note: Option<String>,
+    filename: String,
+    media_type: String,
+    summary: Option<String>,
+    values_json: String,
+    status: String,
+    error: Option<String>,
+    model: Option<String>,
+}
+
+fn thesis_from(row: ThesisRow) -> std::result::Result<ThesisVersion, String> {
+    let what = format!("thesis version {}", row.id);
+    Ok(ThesisVersion {
+        edited_by: enum_from_text(&row.edited_by, &format!("{what}: edited_by"))?,
+        id: row.id,
+        written_at: row.written_at,
+        title: row.title,
+        body: row.body,
+        reason: row.reason,
+    })
+}
+
+fn document_from(row: DocumentRow) -> std::result::Result<LibraryDocument, String> {
+    let what = format!("document {}", row.id);
+    let values: Vec<DocumentValue> = serde_json::from_str(&row.values_json).map_err(|e| format!("{what}: values: {e}"))?;
+    Ok(LibraryDocument {
+        kind: enum_from_text(&row.kind, &format!("{what}: kind"))?,
+        status: enum_from_text(&row.status, &format!("{what}: status"))?,
+        id: row.id,
+        created_at: row.created_at,
+        document_date: row.document_date,
+        title: row.title,
+        note: row.note,
+        filename: row.filename,
+        media_type: row.media_type,
+        summary: row.summary,
+        values,
+        error: row.error,
+        model: row.model,
+    })
 }
 
 #[derive(Queryable, Selectable, Insertable, AsChangeset)]
@@ -418,6 +479,18 @@ impl Store {
             for row in calendar::table.select(CalendarRow::as_select()).order((calendar::date, calendar::created_at, calendar::id)).load(c)? {
                 snap.calendar.push(CalendarEntry { id: row.id, date: row.date, template_id: row.template_id, note: row.note, created_at: row.created_at });
             }
+            for row in thesis_versions::table.select(ThesisRow::as_select()).order((thesis_versions::written_at, thesis_versions::id)).load(c)? {
+                match thesis_from(row) {
+                    Ok(t) => snap.thesis.push(t),
+                    Err(p) => snap.problems.push(p),
+                }
+            }
+            for row in documents::table.select(DocumentRow::as_select()).order((documents::created_at, documents::id)).load(c)? {
+                match document_from(row) {
+                    Ok(d) => snap.documents.push(d),
+                    Err(p) => snap.problems.push(p),
+                }
+            }
             for row in mimir_memories::table.select(MemoryRow::as_select()).order((mimir_memories::created_at, mimir_memories::id)).load(c)? {
                 snap.mimir_memories.push(Memory { id: row.id, text: row.text, created_at: row.created_at });
             }
@@ -658,6 +731,69 @@ impl Store {
     pub fn delete_calendar_entry(&self, id: &str) -> Result<()> {
         self.with(|c| {
             diesel::delete(calendar::table.find(id)).execute(c)?;
+            Ok(())
+        })
+    }
+
+    /// A thesis version is written once and never changed: a new edit is a new row.
+    pub fn save_thesis_version(&self, t: &ThesisVersion) -> Result<()> {
+        let row = ThesisRow {
+            id: t.id.clone(),
+            written_at: t.written_at.clone(),
+            edited_by: enum_text(t.edited_by).map_err(StoreError)?,
+            title: t.title.clone(),
+            body: t.body.clone(),
+            reason: t.reason.clone(),
+        };
+        self.with(|c| {
+            diesel::insert_into(thesis_versions::table)
+                .values(&row)
+                .on_conflict(thesis_versions::id)
+                .do_update()
+                .set(&row)
+                .execute(c)?;
+            Ok(())
+        })
+    }
+
+    pub fn delete_thesis_version(&self, id: &str) -> Result<()> {
+        self.with(|c| {
+            diesel::delete(thesis_versions::table.find(id)).execute(c)?;
+            Ok(())
+        })
+    }
+
+    pub fn save_document(&self, d: &LibraryDocument) -> Result<()> {
+        let row = DocumentRow {
+            id: d.id.clone(),
+            created_at: d.created_at.clone(),
+            document_date: d.document_date.clone(),
+            title: d.title.clone(),
+            kind: enum_text(d.kind).map_err(StoreError)?,
+            note: d.note.clone(),
+            filename: d.filename.clone(),
+            media_type: d.media_type.clone(),
+            summary: d.summary.clone(),
+            values_json: serde_json::to_string(&d.values)?,
+            status: enum_text(d.status).map_err(StoreError)?,
+            error: d.error.clone(),
+            model: d.model.clone(),
+        };
+        self.with(|c| {
+            diesel::insert_into(documents::table)
+                .values(&row)
+                .on_conflict(documents::id)
+                .do_update()
+                .set(&row)
+                .execute(c)?;
+            Ok(())
+        })
+    }
+
+    /// The row only; the app removes the file's blob itself.
+    pub fn delete_document(&self, id: &str) -> Result<()> {
+        self.with(|c| {
+            diesel::delete(documents::table.find(id)).execute(c)?;
             Ok(())
         })
     }

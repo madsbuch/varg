@@ -106,6 +106,16 @@ conventions are documented in [CLAUDE.md](CLAUDE.md).
   history (Garmin's is backfilled to where it starts), and a tap on it
   shows it over 3 months, a year or everything; your lifts show as
   estimated 1RM over time. Mímir reads the same numbers, month by month.
+- **Training thesis** — the principles your training follows (what it is
+  for, what is trained and what is not, the order of a gym day, what would
+  change it), written by Mímir with you and kept in the Saga's Lore. Every
+  chat with Mímir carries it and plans by it; you can edit it by hand, and
+  every version is kept.
+- **Documents** — add blood tests, scan reports and letters as a photo or
+  PDF (Saga → Lore → Documents). A model reads each one once, in the
+  background: its date, a summary and every value with its reference
+  range. Mímir reads them; blood markers measured more than once become
+  trends in the Form.
 - **Heart rate** — pair any Bluetooth heart rate source in Skipan (a band,
   or a watch broadcasting heart rate: anything with the standard Heart Rate
   Service). Guided workouts, for-time runs and rides connect it before the

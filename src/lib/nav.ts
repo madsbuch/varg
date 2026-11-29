@@ -26,3 +26,24 @@ export function setSettingsCloser(fn: (() => void) | null): void {
 export function closeSettings(): void {
   closer?.();
 }
+
+/** A page in the Saga's Lore beyond the music library: the thesis and the documents. */
+export type LoreRoute =
+  | { page: "thesis" }
+  | { page: "thesis-version"; id: string }
+  | { page: "documents" }
+  | { page: "document"; id: string };
+
+let loreRequest: LoreRoute | null = null;
+
+/** Open the Lore at a page the next time it shows (Mímir's open, a chat card). */
+export function requestLore(route: LoreRoute): void {
+  loreRequest = route;
+}
+
+/** The page asked for, once: the Lore takes it when it mounts. */
+export function takeLoreRequest(): LoreRoute | null {
+  const r = loreRequest;
+  loreRequest = null;
+  return r;
+}
