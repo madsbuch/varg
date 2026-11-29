@@ -1,3 +1,3 @@
 [default]
-description = "System bars: colour the status and navigation bars to the app's theme."
-permissions = ["allow-system-bars"]
+description = "System bars, coloured to the app's theme; and the service that keeps Mímir's answer running in the background."
+permissions = ["allow-system-bars", "allow-answer-service"]

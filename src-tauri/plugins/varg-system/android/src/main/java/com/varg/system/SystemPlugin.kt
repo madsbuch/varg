@@ -1,7 +1,9 @@
 package com.varg.system
 
 import android.app.Activity
+import android.content.Intent
 import android.graphics.Color
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
@@ -15,6 +17,12 @@ class BarsArgs {
     var color: String = "#e3e5e3"
     /** Dark theme: light icons. Light theme: dark icons. */
     var dark: Boolean = false
+}
+
+@InvokeArg
+class AnswerArgs {
+    /** An answer started (true) or ended (false). */
+    var active: Boolean = false
 }
 
 /**
@@ -45,5 +53,29 @@ class SystemPlugin(private val activity: Activity) : Plugin(activity) {
             bars.isAppearanceLightNavigationBars = !a.dark
             invoke.resolve()
         }
+    }
+
+    /**
+     * Mímir's answer started or ended: hold the process in the foreground
+     * while it runs (AnswerService), let it go when it ends. Started from
+     * the owner's tap, while Varg is on screen, as Android requires.
+     */
+    @Command
+    fun answerService(invoke: Invoke) {
+        val a = invoke.parseArgs(AnswerArgs::class.java)
+        val intent = Intent(activity, AnswerService::class.java)
+        if (!a.active) {
+            if (AnswerService.running) activity.startService(intent.setAction(AnswerService.ACTION_STOP))
+            invoke.resolve()
+            return
+        }
+        try {
+            ContextCompat.startForegroundService(activity, intent.setAction(AnswerService.ACTION_START))
+        } catch (e: Exception) {
+            invoke.reject("Can't keep Mímir answering in the background: ${e.message}")
+            return
+        }
+        val failed = AnswerService.startError
+        if (failed != null) invoke.reject(failed) else invoke.resolve()
     }
 }

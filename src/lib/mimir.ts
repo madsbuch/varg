@@ -897,9 +897,11 @@ export interface TurnState {
   busy: string | null;
   /** The last turn failed: the chat and the reason. Retry carries on. */
   failure: { chatId: string; text: string } | null;
+  /** Why the answer cannot keep running off screen, while one runs: the service did not start. */
+  background: string | null;
 }
 
-let turn: TurnState = { chatId: null, busy: null, failure: null };
+let turn: TurnState = { chatId: null, busy: null, failure: null, background: null };
 const turnListeners = new Set<() => void>();
 let abort: AbortController | null = null;
 
@@ -940,22 +942,54 @@ export function cutOff(chat: Chat, state: TurnState): boolean {
   return chat.answering && state.chatId !== chat.id;
 }
 
-type Deps = Omit<TurnContext, "chatId" | "onTool" | "signal">;
+interface Deps extends Omit<TurnContext, "chatId" | "onTool" | "signal"> {
+  /**
+   * Hold the app running while an answer runs (true) and let it go (false):
+   * the Android foreground service (answer-service.ts). Resolves to why it
+   * could not start, or null.
+   */
+  hold?: (active: boolean) => Promise<string | null>;
+}
+
+const hidden = () => typeof document !== "undefined" && document.visibilityState === "hidden";
+
+/** Run `fn` now if Varg is on screen, else as soon as it is back. */
+function whenVisible(fn: () => void): void {
+  if (!hidden()) {
+    fn();
+    return;
+  }
+  const back = () => {
+    if (hidden()) return;
+    document.removeEventListener("visibilitychange", back);
+    fn();
+  };
+  document.addEventListener("visibilitychange", back);
+}
 
 /**
  * Answer in a chat: the owner's message, or (text undefined) carry on after a
  * cut or a failure. The chat is marked answering until the answer ends, so
  * one the phone ends shows as cut off when the app is next opened. A failure
  * leaves the mark: it is cut off too, and Retry carries on.
+ *
+ * While it runs, the app is held in the foreground (`deps.hold`), so another
+ * app on screen does not freeze it. If it fails anyway after Varg went off
+ * screen, it carries on by itself once Varg is back, once (`resume`).
  */
-// Spec: counsel.AGT-5, counsel.AGT-6
-export async function answer(deps: Deps, chatId: string, text?: string): Promise<void> {
+// Spec: counsel.AGT-5, counsel.AGT-6, MIM-14
+export async function answer(deps: Deps, chatId: string, text?: string, resume = true): Promise<void> {
   const message = text?.trim();
   if (turn.busy !== null || message === "") return;
   const controller = new AbortController();
   abort = controller;
   deps.update((d) => withChat(d, chatId, (c) => ({ ...c, answering: true })));
-  setTurn({ chatId, busy: "Thinking", failure: null });
+  setTurn({ chatId, busy: "Thinking", failure: null, background: null });
+  let wentAway = hidden();
+  const away = () => { if (hidden()) wentAway = true; };
+  if (typeof document !== "undefined") document.addEventListener("visibilitychange", away);
+  const held = deps.hold ? await deps.hold(true) : null;
+  if (held !== null) setTurn({ background: held });
   try {
     await runTurn(
       { ...deps, chatId, signal: controller.signal, onTool: (tool) => { setTurn({ busy: TOOL_LABEL[tool] ?? "Thinking" }); } },
@@ -968,11 +1002,20 @@ export async function answer(deps: Deps, chatId: string, text?: string): Promise
       // Stopped by the owner: what was written and saved stays (Spec: counsel.AGT-2).
       deps.update((d) => withChat(d, chatId, (c) => ({ ...c, answering: false })));
       setTurn({ chatId: null, busy: null });
+    } else if (resume && (wentAway || hidden())) {
+      // Ended while off screen: the phone's doing, not the owner's. Carry on
+      // when Varg is back, as if Continue were tapped; once, so a real
+      // failure still shows.
+      setTurn({ chatId: null, busy: null });
+      whenVisible(() => { void answer(deps, chatId, undefined, false); });
     } else {
       setTurn({ chatId: null, busy: null, failure: { chatId, text: errorText(e) } });
     }
   } finally {
     abort = null;
+    if (typeof document !== "undefined") document.removeEventListener("visibilitychange", away);
+    if (deps.hold) void deps.hold(false);
+    if (turn.background !== null) setTurn({ background: null });
   }
 }
 

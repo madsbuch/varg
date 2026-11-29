@@ -209,6 +209,15 @@ and reconcile what changed.
   still marked at launch, or after a failure, it shows as cut off with
   Continue. At most `MAX_STEPS` tool calls per answer, then it answers with
   what it found.
+- **Off screen.** While an answer runs, a foreground service holds the app
+  out of Android's cache freezer (`AnswerService` in
+  [`plugins/varg-system`](src-tauri/plugins/varg-system), started from
+  `answer-service.ts`; its notification reads "Varg — Mímir · Answering"): without
+  it, switching to another app froze the process and killed the request to
+  OpenRouter. The WebView's own JavaScript may still pause off screen; the
+  request survives, and the answer carries on when Varg is back. An answer
+  that fails anyway after Varg went off screen continues by itself, once,
+  when Varg returns (MIM-14); only a failure on screen shows with Retry.
 
 - **Memories.** Short notes about the owner (an injury, a preference, a
   goal) that every chat shares, Varg's own (Spec: MIM-9 to MIM-13; not in

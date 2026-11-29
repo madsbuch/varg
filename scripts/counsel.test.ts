@@ -352,3 +352,62 @@ describe("settings", () => {
     expect(searchModels(models, "").length).toBe(2);
   });
 });
+
+/* ------------------------- Off screen (AGT-5) ------------------------------ */
+
+/** A page whose visibility the test sets, as Android does when another app comes on screen. */
+function fakePage() {
+  const page = Object.assign(new EventTarget(), { visibilityState: "visible" });
+  Object.defineProperty(globalThis, "document", { value: page, configurable: true });
+  return {
+    leave: () => { page.visibilityState = "hidden"; page.dispatchEvent(new Event("visibilitychange")); },
+    back: () => { page.visibilityState = "visible"; page.dispatchEvent(new Event("visibilitychange")); },
+    gone: () => { Reflect.deleteProperty(globalThis, "document"); },
+  };
+}
+
+describe("an answer off screen", () => {
+  // Spec: counsel.AGT-5
+  test("holds the app in the foreground while it runs, and lets go after", async () => {
+    const h = harness();
+    const holds: boolean[] = [];
+    script = [{ calls: [{ name: "get_records", args: {} }] }, { say: "Done." }];
+    await answer({ ...h.ctx, hold: (on) => { holds.push(on); return Promise.resolve(null); } }, "c1", "Records?");
+    expect(holds).toEqual([true, false]);
+    expect(turnSnapshot().background).toBeNull();
+  });
+
+  // Spec: MIM-14, counsel.AGT-6
+  test("one that fails after Varg went off screen carries on by itself when Varg is back, once", async () => {
+    const page = fakePage();
+    try {
+      const h = harness();
+      script = [{ calls: [{ name: "get_records", args: {} }] }, { status: 500, error: "connection reset" }];
+      const running = answer(h.ctx, "c1", "Records?");
+      page.leave();
+      await running;
+      // No failure shown: it waits for Varg to come back.
+      expect(turnSnapshot().failure).toBeNull();
+      expect(must(h.data().mimir.chats[0]).answering).toBe(true);
+      script = [{ say: "No records yet." }];
+      page.back();
+      for (let i = 0; i < 20 && must(h.data().mimir.chats[0]).answering; i++) await new Promise((r) => setTimeout(r, 5));
+      expect(must(h.data().mimir.chats[0]).answering).toBe(false);
+      expect(chatItems(h.data(), "c1").at(-1)?.body).toEqual({ kind: "mimir", text: "No records yet." });
+    } finally {
+      page.gone();
+    }
+  });
+
+  test("a failure on screen still shows, with Retry", async () => {
+    const page = fakePage();
+    try {
+      const h = harness();
+      script = [{ status: 500, error: "boom" }];
+      await answer(h.ctx, "c1", "Hi");
+      expect(turnSnapshot().failure?.text).toContain("boom");
+    } finally {
+      page.gone();
+    }
+  });
+});

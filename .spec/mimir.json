@@ -117,6 +117,14 @@
       "related": [
         "#MIM-9"
       ]
+    },
+    {
+      "id": "MIM-14",
+      "text": "An answer that fails after Varg went off screen carries on by itself, once, when Varg is back on screen; a second failure shows as a cut-off answer with Continue.",
+      "related": [
+        "#counsel.AGT-5",
+        "#counsel.AGT-6"
+      ]
     }
   ],
   "values": [

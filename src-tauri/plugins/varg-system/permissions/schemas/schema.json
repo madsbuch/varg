@@ -295,6 +295,18 @@
       "type": "string",
       "oneOf": [
         {
+          "description": "Enables the answer_service command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-answer-service",
+          "markdownDescription": "Enables the answer_service command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the answer_service command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-answer-service",
+          "markdownDescription": "Denies the answer_service command without any pre-configured scope."
+        },
+        {
           "description": "Enables the system_bars command without any pre-configured scope.",
           "type": "string",
           "const": "allow-system-bars",
@@ -307,10 +319,10 @@
           "markdownDescription": "Denies the system_bars command without any pre-configured scope."
         },
         {
-          "description": "System bars: colour the status and navigation bars to the app's theme.\n#### This default permission set includes:\n\n- `allow-system-bars`",
+          "description": "System bars, coloured to the app's theme; and the service that keeps Mímir's answer running in the background.\n#### This default permission set includes:\n\n- `allow-system-bars`\n- `allow-answer-service`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "System bars: colour the status and navigation bars to the app's theme.\n#### This default permission set includes:\n\n- `allow-system-bars`"
+          "markdownDescription": "System bars, coloured to the app's theme; and the service that keeps Mímir's answer running in the background.\n#### This default permission set includes:\n\n- `allow-system-bars`\n- `allow-answer-service`"
         }
       ]
     }

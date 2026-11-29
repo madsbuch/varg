@@ -20,6 +20,7 @@ import {
 } from "../lib/mimir";
 import { loadMimirSettings, missingSetting } from "../lib/openrouter";
 import { openSettings } from "../lib/nav";
+import { holdAnswer } from "../lib/answer-service";
 import { templatesWith, withoutProgram } from "../lib/programs";
 import { uid } from "../lib/store";
 import { templateLength, LEVEL_LABEL } from "../lib/catalog";
@@ -98,7 +99,7 @@ export default function Mimir({ goto, openWorkout }: { goto: (t: Tab, view?: Sag
     goto(tab, saga);
   };
   // Settings read at the tap: Skipan may have changed them since this screen mounted.
-  const run = (chatId: string, text?: string) => answer({ settings: loadMimirSettings(), read, update, open }, chatId, text);
+  const run = (chatId: string, text?: string) => answer({ settings: loadMimirSettings(), read, update, open, hold: holdAnswer }, chatId, text);
 
   const submit = (text: string) => {
     if (!text.trim() || turn.busy !== null || missing !== null) return;
@@ -206,6 +207,8 @@ export default function Mimir({ goto, openWorkout }: { goto: (t: Tab, view?: Sag
                 {turn.busy}…
                 {/* Spec: counsel.AGT-2 */}
                 <button className="link" style={{ marginLeft: 10 }} onClick={stop}>Stop</button>
+                {/* Spec: counsel.AGT-5 */}
+                {turn.background !== null && <div style={{ color: "var(--danger)", fontSize: 12, marginTop: 4 }}>Stops off screen · {turn.background}</div>}
               </div>
             )}
             {/* Spec: counsel.AGT-4, counsel.AGT-6 */}
