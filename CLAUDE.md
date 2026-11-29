@@ -212,9 +212,11 @@ and reconcile what changed.
 
 - **Memories.** Short notes about the owner (an injury, a preference, a
   goal) that every chat shares, Varg's own (Spec: MIM-9 to MIM-13; not in
-  Counsel). Every chat's instructions list them with their ids; `remember`
-  saves one when the owner asked or agreed, `forget` drops one when asked,
-  and each shows in the chat as a "Remembered" / "Forgot" line. Skipan →
+  Counsel). Every chat's instructions list them with their ids. They are
+  integrated, not a command: Mímir calls `remember` on its own whenever the
+  owner says something worth knowing later, and `forget` when one is no
+  longer true or the owner asks; each shows in the chat as a quiet
+  "Remembered" / "Forgot" line. Skipan →
   Mímir lists them, each deletable once confirmed. At most `MAX_MEMORIES`,
   each at most `MEMORY_LENGTH` characters (`mimir.memories`,
   `mimir.memory-length`). Stored in `mimir_memories`

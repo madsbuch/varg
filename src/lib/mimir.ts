@@ -176,9 +176,9 @@ function catalogue(exercises: Exercise[]): string {
 
 
 /* -------------------------------- Memories --------------------------------- */
-// Notes about the owner every chat shares (Spec: MIM-9). Mímir saves one
-// when the owner asks it to remember or agrees to its proposal, and forgets
-// one when asked; the owner can also delete each in Skipan → Mímir.
+// Notes about the owner every chat shares (Spec: MIM-9). Mímir keeps them on
+// its own: it remembers what is worth knowing later and forgets what is no
+// longer true (Spec: MIM-11); the owner can delete each in Skipan → Mímir.
 
 /** A new memory, or why not: empty, too long, a duplicate, or no room left. */
 // Spec: MIM-13
@@ -316,7 +316,7 @@ Name the chat with name_chat once its topic is clear: two to five words.
 
 MEMORIES. What you remember about the owner, from earlier chats (every chat sees these; nothing else carries over):
 ${memoryLines(data)}
-Take them into account. When the owner asks you to remember something (an injury, a preference, a goal, their kit), call remember with one short line in the owner's language. When you learn something worth keeping that they did not ask you to remember, propose it in one line and remember it only if they agree. When they ask you to forget something, or a memory is no longer true and they say so, call forget with its id. At most ${MAX_MEMORIES} memories, each at most ${MEMORY_LENGTH} characters.
+Take them into account without being asked. Remembering is yours to do: whenever the owner tells you something about themselves worth knowing in a later chat (an injury or pain, a preference, a goal, their kit, their schedule, what they dislike), call remember with one short line in the owner's language, without asking and without making a point of it. Not one-off things (today's mood, a single workout). When a memory is no longer true (the knee healed, the goal changed), forget it and remember the new fact; forget one whenever the owner asks. At most ${MAX_MEMORIES} memories, each at most ${MEMORY_LENGTH} characters.
 
 Style: short, direct, like a good coach between sets. Markdown is rendered (short lists, bold, a small table when it helps); no long essays. Metric units only (kg, m, km). Program names, schemes and stage labels are labels, not prose: "4 rounds · 8 stations · 40 s work / 20 s rest", "100 push-ups". You have at most ${MAX_STEPS} tool calls per answer.
 
@@ -455,7 +455,7 @@ const TOOLS: ToolSpec[] = [
     type: "function",
     function: {
       name: "remember",
-      description: "Remember one short line about the owner for every chat, when they asked or agreed.",
+      description: "Remember one short line about the owner for every later chat. Yours to call, whenever they tell you something worth keeping.",
       parameters: { type: "object", properties: { text: { type: "string" } }, required: ["text"] },
     },
   },
@@ -463,7 +463,7 @@ const TOOLS: ToolSpec[] = [
     type: "function",
     function: {
       name: "forget",
-      description: "Forget a memory, by its id, when the owner asks.",
+      description: "Forget a memory, by its id, when it is no longer true or the owner asks.",
       parameters: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
     },
   },

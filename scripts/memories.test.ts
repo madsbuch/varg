@@ -111,6 +111,14 @@ describe("memories", () => {
     expect(systemPrompt(h.data(), "test/m")).toContain("(none yet)");
   });
 
+  // Spec: MIM-11
+  test("remembering is Mímir's own: the instructions never wait for the word", () => {
+    const prompt = systemPrompt(freshData(null), "test/m");
+    expect(prompt).toContain("Remembering is yours to do");
+    expect(prompt).toContain("without asking");
+    expect(prompt).not.toContain("only if they agree");
+  });
+
   test("a memory that breaks a limit is not saved, and the model is told why", async () => {
     const h = harness();
     script = [{ calls: [{ name: "remember", args: { text: "x".repeat(MEMORY_LENGTH + 5) } }] }, { say: "Kortere." }];

@@ -88,11 +88,21 @@
     },
     {
       "id": "MIM-11",
-      "text": "Mímir saves a memory only when the owner asked it to remember something or agreed to its proposal, and forgets one when the owner asks; each shows in the chat as what was remembered or forgotten.",
+      "text": "Mímir saves a memory on its own whenever the owner tells it something worth keeping for later chats, and forgets one that is no longer true or that the owner asks it to; each shows in the chat as what was remembered or forgotten.",
       "related": [
         "#counsel.ACT-3",
-        "#counsel.CHT-4"
-      ]
+        "#counsel.CHT-4",
+        "#MIM-12"
+      ],
+      "history": [
+        {
+          "version": 1,
+          "text": "Mímir saves a memory only when the owner asked it to remember something or agreed to its proposal, and forgets one when the owner asks; each shows in the chat as what was remembered or forgotten.",
+          "reason": "Memories are part of how Mímir knows the owner, not something to ask for: the owner should not need to say \"remember\". They are Mímir's notes, not a change to the app, so counsel.ACT-3 does not apply to them.",
+          "date": "2026-11-29"
+        }
+      ],
+      "version": 2
     },
     {
       "id": "MIM-12",
