@@ -2637,16 +2637,6 @@ html[data-keyboard="open"] .mimir-starters { margin-top: 0; }
 }
 .mimir-busy-label { flex: 1; min-width: 0; }
 .mimir-busy-warn { width: 100%; color: var(--danger); font-size: 12px; }
-.mimir-stop {
-  padding: 4px 12px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--panel);
-  color: var(--text);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-}
 .mimir-dots { display: inline-flex; gap: 3px; }
 .mimir-dots i {
   width: 6px;
@@ -2714,6 +2704,7 @@ html[data-keyboard="open"] .mimir-starters { margin-top: 0; }
 }
 .mimir-send svg { width: 20px; height: 20px; stroke-width: 2.5; }
 .mimir-send:disabled { opacity: 0.35; }
+.mimir-send.stop svg { width: 18px; height: 18px; }
 
 /* Days Mímir planned */
 .mimir-plan-head { font-weight: 700; font-size: 14px; margin-bottom: 6px; }

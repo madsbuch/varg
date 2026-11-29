@@ -66,6 +66,13 @@ export const IconSend = (p: P) => (
   </svg>
 );
 
+/** Stop: a filled square, as on any player. */
+export const IconStop = (p: P) => (
+  <svg {...base} {...p}>
+    <rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" />
+  </svg>
+);
+
 /** The list of chats: lines of a conversation. */
 export const IconChats = (p: P) => (
   <svg {...base} {...p}>

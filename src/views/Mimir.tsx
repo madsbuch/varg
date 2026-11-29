@@ -26,7 +26,7 @@ import { uid } from "../lib/store";
 import { templateLength, LEVEL_LABEL } from "../lib/catalog";
 import { formatRelative, formatSeconds } from "../lib/units";
 import { ConfirmSheet } from "../components/ui";
-import { IconChats, IconPlus, IconSend, IconTrash, IconWell } from "../components/icons";
+import { IconChats, IconPlus, IconSend, IconStop, IconTrash, IconWell } from "../components/icons";
 import { Markdown } from "../components/Markdown";
 import ExerciseAnim from "../components/ExerciseAnim";
 import { libraryFor } from "../lib/library";
@@ -226,8 +226,6 @@ export default function Mimir({ goto, openWorkout }: { goto: (t: Tab, view?: Sag
               <div className="mimir-busy" role="status">
                 <span className="mimir-dots" aria-hidden><i /><i /><i /></span>
                 <span className="mimir-busy-label">{turn.busy}</span>
-                {/* Spec: counsel.AGT-2 */}
-                <button className="mimir-stop" onClick={stop}>Stop</button>
                 {/* Spec: counsel.AGT-5 */}
                 {turn.background !== null && <div className="mimir-busy-warn">Stops off screen · {turn.background}</div>}
               </div>
@@ -265,9 +263,16 @@ export default function Mimir({ goto, openWorkout }: { goto: (t: Tab, view?: Sag
                 disabled={missing !== null}
                 onChange={(e) => { setDraft(e.target.value); }}
               />
-              <button className="mimir-send" aria-label="Send" disabled={missing !== null || turn.busy !== null || !draft.trim()}>
-                <IconSend />
-              </button>
+              {/* While Mímir answers here, Send is Stop (Spec: counsel.AGT-2). */}
+              {busyHere ? (
+                <button type="button" className="mimir-send stop" aria-label="Stop" onClick={stop}>
+                  <IconStop />
+                </button>
+              ) : (
+                <button className="mimir-send" aria-label="Send" disabled={missing !== null || turn.busy !== null || !draft.trim()}>
+                  <IconSend />
+                </button>
+              )}
             </div>
           </form>
         </>
