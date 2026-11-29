@@ -5,7 +5,8 @@
  */
 // Spec: FRM-4
 import type { AppData } from "../types";
-import { garminSnapshot, type GarminState } from "./garmin";
+import { garminSnapshot, matchSessions, type GarminState } from "./garmin";
+import type { ProgressInput } from "./progress";
 import { addDays, dayOf } from "./calendar";
 import { formOf, type Form } from "./form";
 
@@ -34,4 +35,19 @@ export function formProblems(g: GarminState): string[] {
     ...(g.dayErrors ?? []),
     ...(failed.length > 0 ? [`${failed.length} activit${failed.length === 1 ? "y" : "ies"} not read: ${failed[0]?.problem ?? ""}`] : []),
   ];
+}
+
+/** The record progress.ts reads: all of the Garmin history and every session. */
+// Spec: FRM-9
+export function progressInput(data: AppData, g: GarminState = garminSnapshot()): ProgressInput {
+  const finished = data.sessions.filter((s) => s.finishedAt !== undefined);
+  return {
+    days: g.days,
+    activities: g.activities,
+    details: g.details,
+    sessions: finished,
+    exercises: data.exercises,
+    matched: matchSessions(finished, g.activities),
+    dayOf,
+  };
 }

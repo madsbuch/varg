@@ -102,7 +102,10 @@ conventions are documented in [CLAUDE.md](CLAUDE.md).
   zones, and each recent activity's file, and the Saga's **Form** shows
   your measured state: readiness against your own baseline, VO2max, FTP
   and the power curve, aerobic decoupling and efficiency per steady
-  effort, heart-rate recovery, training load. Mímir reads the same numbers.
+  effort, heart-rate recovery, training load. Every number keeps all its
+  history (Garmin's is backfilled to where it starts), and a tap on it
+  shows it over 3 months, a year or everything; your lifts show as
+  estimated 1RM over time. Mímir reads the same numbers, month by month.
 - **Heart rate** — pair any Bluetooth heart rate source in Skipan (a band,
   or a watch broadcasting heart rate: anything with the standard Heart Rate
   Service). Guided workouts, for-time runs and rides connect it before the

@@ -39,7 +39,8 @@ import { loadHrZones } from "./hr";
 import { errorText } from "./http";
 import { uid, upsertExercise } from "./store";
 import { addDays, dayLabel, dayOf, entriesOn, entryTemplate, isDone, withEntry, withoutEntry } from "./calendar";
-import { currentForm, formProblems } from "./form-now";
+import { currentForm, formProblems, progressInput } from "./form-now";
+import { progressTable } from "./progress";
 import { z } from "zod";
 import {
   CategorySchema,
@@ -322,7 +323,7 @@ You change the app only through save_program, create_exercise, schedule, unsched
 NEW EXERCISES. When a program needs a movement the catalogue does not have (a SkiErg, say), create it with create_exercise, after the owner asked for it or agreed: its name, category, metric, muscles, up to four short cues, the gear it needs, and an animation you author. Use the new id in programs in a later step, after create_exercise answered. Never use a near miss (Air Boxing for a SkiErg); create the right one. To fix one you created, pass its id as replaces (same metric). The app's own exercises cannot be changed.
 THE ANIMATION. A stage of 100 × 100, x to the right, y down; the ground line is y=90 and feet and hands that touch the ground stand at y=88. The figure faces right. One skeleton: torso 23 (from the hip up, tilted by lean in degrees: 0 upright, 90 lying face down to the right, negative leaning back), arms 12+12 from the shoulder, legs 17+17 from the hip. You give key poses; the app eases between them and solves elbows and knees. Each key: {at (0..1 of the loop), hip [x,y], lean, feet [[far],[near]], hands [[far],[near]], headLean?, spine?, legProjection?}. The far limbs are drawn lighter behind. knees and elbows ([far, near], each 1 or -1) say which way each joint bends for the whole loop: with a limb pointing down, -1 puts the joint forward (right); pointing up, 1 does. Rules, checked before anything is saved: the first key at 0, the last at 1 and equal to the first (a seamless loop, recovery included); every hand within 24 of the shoulder and every foot within 34 of the hip in every frame; everything within 2..98 on the stage and nothing below y=90; supporting hands and feet stay planted; no joint snaps between frames (add a key in between). dur is seconds per loop. props draw what the figure works with, the same in every frame: {"kind":"bar"} (a barbell at the near hand), {"kind":"ball"}, {"kind":"kettlebell"}, {"kind":"cable","anchor":[x,y]} (a handle line from each hand to the anchor: an erg, a pulley), {"kind":"line","from":[x,y],"to":[x,y]} (a fixed part of a machine). An air squat that passes the rules: ${JSON.stringify(EXAMPLE_MOTION)}
 
-FORM. get_form is the owner's measured state, computed by the app from Garmin (a year of days, the watch's activities and their files) and Varg's own strap: resting HR, HRV, sleep, sleeping HR, respiration and stress, each against the owner's own 28-day median (and HRV against Garmin's balanced band); VO2max (running and cycling) and its 90-day change; FTP, the estimate from the best 20 minutes of the last 42 days, W/kg and the power curve; efficiency factor (W per beat on steady rides, metres per minute per beat on runs) and its change over the last 4 weeks against the 8 before; aerobic decoupling per effort (output per beat, first half against second; under 5 % on a steady effort is a sound base; judge only efforts marked steady, vi at most 1.10); heart-rate recovery (the strap's drop in the 60 s after a Varg workout, and the watch's recovery HR per activity); training load (acute = last 7 days, chronic = weekly average of 28; a ratio over 1.5 is a spike); intensity minutes; weight, Fitness Age; flags (short labels for what is out of range); and a day-by-day table. When the owner asks about their engine, recovery, readiness or progress, read it and quote its numbers with their dates. Never estimate what it measures, and never fill a gap with general advice: say plainly what is missing (no strap recovery yet, no steady ride in 4 weeks, Garmin not synced) and what would measure it. A metric the app does not track is not one to promise.
+FORM. get_form is the owner's measured state, computed by the app from Garmin (a year of days, the watch's activities and their files) and Varg's own strap: resting HR, HRV, sleep, sleeping HR, respiration and stress, each against the owner's own 28-day median (and HRV against Garmin's balanced band); VO2max (running and cycling) and its 90-day change; FTP, the estimate from the best 20 minutes of the last 42 days, W/kg and the power curve; efficiency factor (W per beat on steady rides, metres per minute per beat on runs) and its change over the last 4 weeks against the 8 before; aerobic decoupling per effort (output per beat, first half against second; under 5 % on a steady effort is a sound base; judge only efforts marked steady, vi at most 1.10); heart-rate recovery (the strap's drop in the 60 s after a Varg workout, and the watch's recovery HR per activity); training load (acute = last 7 days, chronic = weekly average of 28; a ratio over 1.5 is a spike); intensity minutes; weight, Fitness Age; flags (short labels for what is out of range); and a day-by-day table. When the owner asks about their engine, recovery or readiness, read it and quote its numbers with their dates. PROGRESS: get_progress is the same record month by month, as far back as it goes (Garmin's history is backfilled to its start), plus each lift's estimated 1RM per month from the sets logged in Varg. For "am I improving", "since summer", "this year" read it and compare the months the owner means; say how far back the record goes when it is shorter than asked. Never estimate what it measures, and never fill a gap with general advice: say plainly what is missing (no strap recovery yet, no steady ride in 4 weeks, Garmin not synced) and what would measure it. A metric the app does not track is not one to promise.
 
 THE CALENDAR. The Den shows today and the coming days from the workout calendar. When the owner plans days with you (a week, tomorrow), read get_calendar first, then put the workouts on their days: schedule for programs that are in the Hunt, or save_program with day for a one-off made for that day (it lives on the calendar only, never in the Hunt; prefer it to cluttering the Hunt with programs for a single day). One entry per workout; a rest day needs none. A note is a short label ("Aerobic base flush"), not a sentence. To move a workout, unschedule it and schedule it on the new day. Plan only when asked or agreed; describe the plan in a few lines after, the calendar card shows the days.
 
@@ -402,6 +403,17 @@ const TOOLS: ToolSpec[] = [
       parameters: {
         type: "object",
         properties: { days: { type: "integer", description: "Days in the day-by-day table, newest last; default 28, max 365." } },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "get_progress",
+      description: "The owner's history month by month, as far back as it goes: resting HR, HRV, sleep, stress, VO2max, weight, FTP, best 20 min, ride and run efficiency, decoupling, heart-rate recovery, weekly load, hours and intensity, sessions; and each lift's best estimated 1RM (or reps) per month.",
+      parameters: {
+        type: "object",
+        properties: { months: { type: "integer", description: "How many months back, default 24, max 120." } },
       },
     },
   },
@@ -548,6 +560,7 @@ const TOOLS: ToolSpec[] = [
 const NoArgs = z.strictObject({});
 const HistoryArgs = z.strictObject({ days: z.int().min(1).max(3650).optional() });
 const FormArgs = z.strictObject({ days: z.int().min(1).max(365).optional() });
+const ProgressArgs = z.strictObject({ months: z.int().min(1).max(120).optional() });
 const ProgramArgs = z.strictObject({
   program: z.unknown(),
   replaces: z.string().min(1).optional(),
@@ -722,6 +735,18 @@ function getForm(data: AppData, args: z.infer<typeof FormArgs>): string {
     load: f.load,
     body: { weight: noSeries(f.body.weight), bodyFat: f.body.bodyFat, fitnessAge: f.body.fitnessAge },
     days,
+  });
+}
+
+// Spec: FRM-10
+function getProgress(data: AppData, args: z.infer<typeof ProgressArgs>): string {
+  const g = garminSnapshot();
+  const t = progressTable(progressInput(data, g), args.months ?? 24, dayOf(Date.now()));
+  return JSON.stringify({
+    ...t,
+    garminHistory: g.lastSync === undefined
+      ? "not connected or never synced"
+      : { daysFrom: g.daysFrom ?? g.days[0]?.date, daysComplete: g.daysComplete === true, allActivities: g.activitiesComplete === true, activitiesRead: g.details.filter((d) => d.problem === undefined).length, activities: g.activities.length },
   });
 }
 
@@ -939,6 +964,10 @@ function queryLabel(name: string, json: string): string | null {
     case "get_records": return "Read the records";
     case "get_readiness": return "Read the watch";
     case "get_form": return "Read your form";
+    case "get_progress": {
+      const a = parseJsonAs(ProgressArgs, json);
+      return `Read your progress · ${a.ok ? (a.value.months ?? 24) : 24} months`;
+    }
     case "list_workouts": return "Read the Hunt";
     case "get_calendar": return "Read the calendar";
     case "get_program": {
@@ -978,6 +1007,7 @@ function runReadOrAction(ctx: TurnContext, name: string, json: string, emit: (it
     case "get_records": return with_(NoArgs, () => getRecords(data));
     case "get_readiness": return with_(NoArgs, () => getReadiness());
     case "get_form": return with_(FormArgs, (a) => getForm(data, a));
+    case "get_progress": return with_(ProgressArgs, (a) => getProgress(data, a));
     case "list_workouts": return with_(NoArgs, () => listWorkouts(data));
     case "get_program": return with_(ProgramIdArgs, (a) => getProgram(data, a));
     case "save_program":
@@ -1197,6 +1227,7 @@ export const TOOL_LABEL: Readonly<Partial<Record<string, string>>> = {
   get_records: "Reading records",
   get_readiness: "Reading the watch",
   get_form: "Reading your form",
+  get_progress: "Reading your progress",
   list_workouts: "Reading the library",
   get_program: "Reading a program",
   get_calendar: "Reading the calendar",

@@ -220,7 +220,7 @@ describe("activity rows", () => {
     expect(wantsStream({ ...base, avgHr: undefined })).toBe(false);
   });
 
-  test("details: recent ones not yet read, and failures again after a day", () => {
+  test("details: newest first, not yet read, and failures again after a day", () => {
     const now = Date.parse("2026-11-29T12:00:00Z");
     const act = (id: number, daysAgo: number): GarminActivity => ({ id, name: `a${id}`, type: "running", start: now - daysAgo * 864e5, seconds: 1800 });
     const due = detailsDue(
@@ -231,7 +231,8 @@ describe("activity rows", () => {
       ],
       now,
     );
-    expect(due.map((a) => a.id)).toEqual([1, 3]);
+    // Every activity is read in the end, the oldest too (FRM-8).
+    expect(due.map((a) => a.id)).toEqual([1, 3, 4]);
   });
 });
 

@@ -48,25 +48,37 @@ const TOKEN_PATH = "/personalapitoken-service/personal-api/personal-api-key/toke
 
 const KEY_KEY = "varg.garmin.key";
 const TOKEN_KEY = "varg.garmin.token";
-/** v2 holds the days, zones and details; a v1 cache is dropped and fetched again in full. */
-const STATE_KEY = "varg.garmin.state.v2";
+/**
+ * The small state (sync times, readiness, FTP, zones, switches). The history
+ * lives under keys of its own, written only when it changes, so a sync's
+ * "syncing" flag never rewrites years of days (Spec: FRM-8).
+ */
+const STATE_KEY = "varg.garmin.state.v3";
+const ACTIVITIES_KEY = "varg.garmin.activities.v1";
+const DAYS_KEY = "varg.garmin.days.v1";
+const DETAILS_KEY = "varg.garmin.details.v1";
+/** v2 held everything in one value: split on first read. */
+const V2_STATE_KEY = "varg.garmin.state.v2";
+/** v1 had no days, zones or details: dropped and fetched again in full. */
 const OLD_STATE_KEY = "varg.garmin.state.v1";
 
 /** Re-sync on open or return at most this often; Sync now ignores it. */
 const SYNC_EVERY_MS = 15 * 60 * 1000;
 /** First sync reaches this far back; later ones overlap the last by a few days. */
-const FIRST_SYNC_DAYS = 365;
 const RESYNC_OVERLAP_DAYS = 3;
 const PAGE = 99;
+/** Recent syncs page at most this far; the one full pull of every activity, further. */
 const MAX_PAGES = 20;
+const MAX_HISTORY_PAGES = 100;
+/** The day record is backfilled a year per sync until Garmin has nothing older, or this far back. */
+/** Spec: form.history-years */
+export const MAX_HISTORY_YEARS = 10;
 /** The days are fetched again this far back on every sync: last night's numbers settle late. */
 const DAYS_OVERLAP = 7;
 /** Garmin's range endpoints answer at most about a month at a time. */
 const SPAN_DAYS = 28;
-/** Activities this recent get their detail and file read. */
-export const DETAIL_DAYS = 90;
-/** Details read per sync; the rest follow on the next. */
-const DETAILS_PER_SYNC = 30;
+/** Details read per sync, newest first; older ones follow on the next syncs until all are read. */
+const DETAILS_PER_SYNC = 40;
 
 // --- What Varg keeps ---------------------------------------------------------
 
@@ -176,16 +188,52 @@ const GarminStateSchema = z.strictObject({
   fitnessAge: FitnessAgeSchema.optional(),
   /** Per activity, what its detail and file add. */
   details: z.array(GarminDetailSchema),
+  /** Every activity Garmin has was pulled once; later syncs fetch the recent days only. */
+  activitiesComplete: z.boolean().optional(),
+  /** The oldest day asked for so far, and whether Garmin has nothing before it. */
+  daysFrom: z.string().optional(),
+  daysComplete: z.boolean().optional(),
   syncing: z.boolean(),
 });
 export type GarminState = z.infer<typeof GarminStateSchema>;
 
 const EMPTY: GarminState = { activities: [], followFtp: true, days: [], followZones: true, details: [], syncing: false };
 
-/** The cache as stored. Unreadable, it is fetched again (and named in red). */
+const SmallStateSchema = GarminStateSchema.omit({ activities: true, days: true, details: true });
+const HISTORY = { activities: ACTIVITIES_KEY, days: DAYS_KEY, details: DETAILS_KEY } as const;
+
+function writeHistory(patch: Partial<GarminState>): void {
+  try {
+    if (patch.activities) kvSet(ACTIVITIES_KEY, JSON.stringify(patch.activities));
+    if (patch.days) kvSet(DAYS_KEY, JSON.stringify(patch.days));
+    if (patch.details) kvSet(DETAILS_KEY, JSON.stringify(patch.details));
+  } catch {
+    // Storage full or blocked: the state still holds for this run.
+  }
+}
+
+/** The cache as stored. Unreadable, a part is fetched again (and named in red). */
 function readState(): GarminState {
-  const stored = kvRead(STATE_KEY, GarminStateSchema);
-  if (stored) return { ...stored, syncing: false };
+  const small = kvRead(STATE_KEY, SmallStateSchema);
+  if (small) {
+    return {
+      ...small,
+      activities: kvRead(HISTORY.activities, z.array(GarminActivitySchema)) ?? [],
+      days: kvRead(HISTORY.days, z.array(GarminDaySchema)) ?? [],
+      details: kvRead(HISTORY.details, z.array(GarminDetailSchema)) ?? [],
+      syncing: false,
+    };
+  }
+  const v2 = kvRead(V2_STATE_KEY, GarminStateSchema);
+  if (v2) {
+    const { activities, days, details, ...rest } = v2;
+    writeHistory({ activities, days, details });
+    try {
+      kvSet(STATE_KEY, JSON.stringify({ ...rest, syncing: false }));
+      kvRemove(V2_STATE_KEY);
+    } catch { /* ignore */ }
+    return { ...v2, syncing: false };
+  }
   // The v1 cache had no days, zones or details: start over and fetch a year.
   const old = kvRead(OLD_STATE_KEY, z.object({ followFtp: z.boolean() }));
   try { kvRemove(OLD_STATE_KEY); } catch { /* ignore */ }
@@ -197,9 +245,11 @@ const listeners = new Set<() => void>();
 
 function setState(patch: Partial<GarminState>): void {
   state = { ...state, ...patch };
+  writeHistory(patch);
   try {
     // `syncing` describes this run only; readState resets it anyway.
-    kvSet(STATE_KEY, JSON.stringify({ ...state, syncing: false }));
+    const small = Object.fromEntries(Object.entries(state).filter(([k]) => !(k in HISTORY)));
+    kvSet(STATE_KEY, JSON.stringify({ ...small, syncing: false }));
   } catch {
     // Storage full or blocked: the state still holds for this run.
   }
@@ -541,19 +591,25 @@ export function matchSessions(sessions: Session[], activities: GarminActivity[])
 
 // --- Sync ----------------------------------------------------------------------
 
-async function syncActivities(token: string): Promise<{ activities: GarminActivity[]; problems: string[] }> {
+/**
+ * Every activity Garmin has, once (Spec: FRM-8); after that, the days since
+ * the last sync, a few overlapped. Activities are kept for good: the cache
+ * only grows, so the history behind the Form never shortens.
+ */
+async function syncActivities(token: string): Promise<{ activities: GarminActivity[]; problems: string[]; complete: boolean }> {
   const now = Date.now();
-  const since = state.lastSync
-    ? new Date(state.lastSync).getTime() - RESYNC_OVERLAP_DAYS * 864e5
-    : now - FIRST_SYNC_DAYS * 864e5;
+  const full = state.activitiesComplete !== true || state.activities.length === 0 || state.lastSync === undefined;
+  const range = full || state.lastSync === undefined
+    ? {}
+    : { startDate: localDate(new Date(state.lastSync).getTime() - RESYNC_OVERLAP_DAYS * 864e5), endDate: localDate(now + 864e5) };
   const fetched: GarminActivity[] = [];
   const problems: string[] = [];
-  for (let page = 0; page < MAX_PAGES; page++) {
+  let ended = false;
+  for (let page = 0; page < (full ? MAX_HISTORY_PAGES : MAX_PAGES); page++) {
     const answer = await get(token, "/activitylist-service/activities/search/activities", z.array(z.unknown()), {
       start: page * PAGE,
       limit: PAGE,
-      startDate: localDate(since),
-      endDate: localDate(now + 864e5),
+      ...range,
     });
     const rows = answer ?? [];
     for (const r of rows) {
@@ -561,11 +617,11 @@ async function syncActivities(token: string): Promise<{ activities: GarminActivi
       if (read.activity) fetched.push(read.activity);
       if (read.problem !== undefined) problems.push(read.problem);
     }
-    if (rows.length < PAGE) break;
+    if (rows.length < PAGE) { ended = true; break; }
   }
   const byId = new Map(state.activities.map((a) => [a.id, a]));
   for (const a of fetched) byId.set(a.id, a);
-  return { activities: [...byId.values()].sort((a, b) => b.start - a.start), problems };
+  return { activities: [...byId.values()].sort((a, b) => b.start - a.start), problems, complete: !full || ended };
 }
 
 /**
@@ -633,16 +689,42 @@ function shiftDay(day: string, n: number): string {
 /** A year back on the first sync (Garmin's daily summaries answer at most a year). */
 const DAY_HISTORY = 364;
 
+/** A patch that measured something, not just a date Garmin answered for. */
+const measured = (p: DayPatch) => Object.entries(p).some(([k, v]) => k !== "date" && v !== undefined);
+
 /**
  * The day-by-day record since the last sync (a week overlapped), or a year
- * on the first. Each part, and each month of a part, fails on its own and
- * says so; the rest still lands.
+ * on the first; then, while Garmin still has older days, one more year
+ * before the oldest asked for (Spec: FRM-8). A year with nothing measured
+ * in it is the start of the owner's history.
  */
-// Spec: FRM-1
-async function syncDays(token: string): Promise<{ patches: DayPatch[]; errors: string[] }> {
+// Spec: FRM-1, FRM-8
+async function syncDays(token: string): Promise<{ patches: DayPatch[]; errors: string[]; daysFrom: string; daysComplete: boolean }> {
   const today = localDate(Date.now());
   const last = state.days[state.days.length - 1]?.date;
-  const from = last === undefined ? shiftDay(today, -DAY_HISTORY) : shiftDay(last < today ? last : today, -DAYS_OVERLAP);
+  const first = last === undefined;
+  const from = first ? shiftDay(today, -DAY_HISTORY) : shiftDay(last < today ? last : today, -DAYS_OVERLAP);
+  const recent = await fetchDayRange(token, from, today);
+  const oldest = first ? from : (state.daysFrom ?? state.days[0]?.date ?? from);
+  if (first || state.daysComplete === true) {
+    return { ...recent, daysFrom: oldest, daysComplete: !first && state.daysComplete === true };
+  }
+  const end = shiftDay(oldest, -1);
+  const start = shiftDay(oldest, -DAY_HISTORY - 1);
+  const older = await fetchDayRange(token, start, end);
+  const limit = shiftDay(today, -365 * MAX_HISTORY_YEARS);
+  // A year that failed outright says nothing about where the history starts: try it again.
+  const failed = older.errors.length > 0 && !older.patches.some(measured);
+  return {
+    patches: [...recent.patches, ...older.patches],
+    errors: [...recent.errors, ...older.errors],
+    daysFrom: failed ? oldest : start,
+    daysComplete: !failed && (!older.patches.some(measured) || start <= limit),
+  };
+}
+
+/** Every day part for [from, to]: each part, and each month of a part, fails on its own and says so. */
+async function fetchDayRange(token: string, from: string, today: string): Promise<{ patches: DayPatch[]; errors: string[] }> {
   const patches: DayPatch[] = [];
   const errors: string[] = [];
   const part = async (what: string, fn: () => Promise<{ values: DayPatch[]; problems: string[] }>) => {
@@ -699,11 +781,11 @@ export function wantsStream(a: GarminActivity): boolean {
   return a.avgHr !== undefined && a.seconds >= WARMUP_S + MIN_ANALYSED_S && (a.avgPower !== undefined || a.meters !== undefined);
 }
 
-/** The recent activities still to read in detail, newest first. */
+/** The activities still to read in detail, newest first: all of them, over the syncs. */
+// Spec: FRM-2, FRM-8
 export function detailsDue(activities: readonly GarminActivity[], details: readonly GarminDetail[], now: number): GarminActivity[] {
   const byId = new Map(details.map((d) => [d.id, d]));
   return activities
-    .filter((a) => a.start >= now - DETAIL_DAYS * 864e5)
     .filter((a) => {
       const d = byId.get(a.id);
       return d === undefined || isDetailStale(d, now);
@@ -775,6 +857,9 @@ export function syncGarmin(force = false): Promise<void> {
       const dayErrors = [...days.errors, ...profile.errors];
       const patch: Partial<GarminState> = {
         activities: synced.activities,
+        activitiesComplete: synced.complete,
+        daysFrom: days.daysFrom,
+        daysComplete: days.daysComplete,
         problems: synced.problems.length > 0 ? synced.problems : undefined,
         readiness,
         days: mergeDays(state.days, days.patches),

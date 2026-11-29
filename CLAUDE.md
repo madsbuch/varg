@@ -457,12 +457,18 @@ joints and makes limbs shrink in the intermediate frames.
   is a re-fetchable cache in the settings store, not the training data. Sync
   failures stay on screen in red (Skipan, the Den's "Last night" card).
   The sync pulls everything the Personal API offers that says something
-  about training (.spec/form.json): a year of days on the first sync, a
-  week overlapped after (`garmin-days.ts`: daily summaries, HRV with its
-  balanced band, sleep, VO2max, weight; range endpoints a month at a
-  time), the zones (followed like FTP, `followZones`) and Fitness Age,
-  and per activity of the last 90 days its detail and, for long efforts
-  with heart rate and an output, its original file. The file is a ZIP of
+  about training (.spec/form.json), and all of its history (FRM-8): every
+  activity once (`activitiesComplete`), then the recent days; a year of
+  days on the first sync, a week overlapped after, and one more year back
+  per sync until a year holds nothing (`daysFrom`, `daysComplete`,
+  `garmin-days.ts`: daily summaries, HRV with its balanced band, sleep,
+  VO2max, weight; range endpoints a month at a time); the zones (followed
+  like FTP, `followZones`) and Fitness Age; and the detail of every
+  activity, newest first, 40 per sync, and for long efforts with heart
+  rate and an output, its original file. The cache only grows: never trim
+  it. The history lives under kv keys of its own (activities, days,
+  details), written only when it changes; the small state is rewritten on
+  every sync step and must stay small. The file is a ZIP of
   a FIT file, decoded and measured in a Web Worker (`fit.ts`,
   `fit-worker.ts`): only the numbers are kept (decoupling, EF, VI), never
   the series. Each reader is pure and tested (`scripts/form.test.ts`, with
@@ -479,6 +485,16 @@ joints and makes limbs shrink in the intermediate frames.
   service queues every beat with its time, so a locked phone still gets
   the right reading. A metric goes into form.ts, never into a screen or
   into Mímir's prompt as arithmetic.
+- **Progress.** [`src/lib/progress.ts`](src/lib/progress.ts) is every
+  tracked metric as a dated series over all the history (`METRICS`,
+  `seriesOf`), each lift as its best Epley estimate per session
+  (`liftSeries`; sets over 12 reps estimate nothing), and the month-by-month
+  table Mímir's `get_progress` returns (`progressTable`). Every Form tile
+  that tracks something opens its history (`HistorySheet` in
+  `views/Form.tsx`, `TrendChart`): 3 M · 1 Y · All, up to 70 values as
+  they are, a year by week, longer by month. A new metric is one entry in
+  `METRICS` and one case in `seriesOf`; the chart, the sheet and Mímir's
+  table follow.
 - **Heart rate.** The chest strap is its own plugin
   ([`src-tauri/plugins/varg-hr`](src-tauri/plugins/varg-hr)), built like the
   bike: native code scans, connects, reconnects and queues raw 0x2A37

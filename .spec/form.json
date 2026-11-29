@@ -18,6 +18,13 @@
       "want": "my readiness, engine, recovery and load on one screen",
       "soThat": "I see the trend myself before I ask",
       "requirements": ["#FRM-7"]
+    },
+    {
+      "id": "FRM-US-3",
+      "as": "someone training for the long run",
+      "want": "every number tracked as far back as it goes",
+      "soThat": "I can see whether months of work moved them",
+      "requirements": ["#FRM-8", "#FRM-9", "#FRM-10"]
     }
   ],
   "requirements": [
@@ -27,7 +34,7 @@
     },
     {
       "id": "FRM-2",
-      "text": "For each watch activity of the last 90 days the app reads its detail once (the watch's recovery heart rate, RPE, feel, lactate-threshold heart rate), and its summary keeps training effect, training load, TSS, VO2max and the power curve. A failed read is shown and tried again a day later."
+      "text": "For each watch activity the app reads its detail once, newest first over the syncs (the watch's recovery heart rate, RPE, feel, lactate-threshold heart rate, the FTP in force), and its summary keeps training effect, training load, TSS, VO2max and the power curve. A failed read is shown and tried again a day later."
     },
     {
       "id": "FRM-3",
@@ -50,6 +57,29 @@
     {
       "id": "FRM-7",
       "text": "The Saga's Form shows the form as numbers with their trend: readiness, engine, decoupling per steady effort, recovery, load and body. What Garmin did not deliver is named in red."
+    },
+    {
+      "id": "FRM-8",
+      "text": "The app keeps all of the history it has fetched and fetches all of Garmin's: every activity once, then the recent days; the day record backfilled a year per sync until a year holds nothing (at most `form.history-years` years back); the detail of every activity. A year that failed is tried again, never taken as the start of the history."
+    },
+    {
+      "id": "FRM-9",
+      "text": "Every tracked metric, and each lift logged in Varg as its best estimated one-rep max (or most reps) per session, can be seen over 3 months, a year, or all of its history: a chart that reads a value on touch, the latest value, the change over the range, its extremes, and the values as a list.",
+      "related": ["#FRM-7"]
+    },
+    {
+      "id": "FRM-10",
+      "text": "Mímir reads the history month by month, as far back as it goes, with each lift's best per month, and says how far back the record goes when asked about a longer span.",
+      "related": ["#FRM-6"]
+    }
+  ],
+  "values": [
+    {
+      "id": "form.history-years",
+      "type": "number",
+      "value": 10,
+      "unit": "years",
+      "description": "How far back the day record is backfilled at most."
     }
   ]
 }

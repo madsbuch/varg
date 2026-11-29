@@ -106,6 +106,8 @@ export const GarminDetailSchema = z.strictObject({
   recoveryHr: n,
   minHr: n,
   ltHr: n,
+  /** The FTP in force when it was ridden: FTP over time. */
+  ftp: n,
   /** The RPE and feel the owner gave on the watch. */
   rpe: n,
   feel: n,
@@ -359,6 +361,7 @@ export const RawActivityDetail = z.object({
     directWorkoutRpe: num,
     directWorkoutFeel: num,
     endPotentialStamina: num,
+    functionalThresholdPower: num,
   }).nullish(),
 });
 
@@ -377,6 +380,7 @@ export function readDetail(raw: z.infer<typeof RawActivityDetail> | undefined): 
     rpe: rpe === undefined ? undefined : rpe > 10 ? rpe / 10 : rpe,
     feel: has(s?.directWorkoutFeel),
     endStamina: has(s?.endPotentialStamina),
+    ftp: has(s?.functionalThresholdPower),
   });
 }
 

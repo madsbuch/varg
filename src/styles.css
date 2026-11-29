@@ -2819,3 +2819,41 @@ html[data-keyboard="open"] .mimir-starters { margin-top: 0; }
 .form-bar { flex: 1; height: 100%; display: flex; align-items: flex-end; }
 .form-bar span { display: block; width: 100%; min-height: 1px; background: var(--gold); border-radius: 2px 2px 0 0; opacity: 0.8; }
 .form-focus { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; text-transform: capitalize; }
+/* A tile that opens its history: the same tile, tappable. */
+button.form-tile, button.form-curve {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  width: 100%;
+  cursor: pointer;
+}
+button.form-curve { text-align: center; }
+button.form-tile:active, button.form-curve:active { background: var(--panel-2); }
+
+/* A metric's whole history (FRM-9): views/Form.tsx HistorySheet, components/TrendChart.tsx. */
+.history-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0 6px;
+}
+.history-facts div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.history-facts span { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.history-facts strong { font-size: 17px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.history-note { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.history-table { margin-top: 10px; font-size: 13px; }
+.history-table summary { color: var(--accent); font-weight: 600; cursor: pointer; }
+.history-table table { width: 100%; border-collapse: collapse; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.history-table td { padding: 4px 0; border-bottom: 1px solid var(--line); }
+.history-table td:last-child { text-align: right; }
+.trend { width: 100%; height: auto; display: block; touch-action: none; user-select: none; }
+.trend-grid { stroke: var(--line); stroke-width: 1; opacity: 0.6; }
+.trend-tick { fill: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+.trend-read { fill: var(--text); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.trend-base { stroke: var(--muted); stroke-dasharray: 4 4; stroke-width: 1; }
+.trend-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.trend-dot { fill: var(--accent); stroke: var(--panel); stroke-width: 2; }
+.trend-bar { fill: var(--accent); opacity: 0.85; }
+.trend-bar.on { opacity: 1; }
+.trend-cross { stroke: var(--muted); stroke-width: 1; }
+.trend-empty { padding: 40px 0; text-align: center; color: var(--muted); font-size: 13px; }
