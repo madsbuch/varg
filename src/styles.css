@@ -278,19 +278,22 @@ input.invalid,
   display: block;
   width: 100%;
   text-align: left;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
+  padding: 12px 12px 10px;
 }
+.workout-card + .workout-card { margin-top: 0; }
 .workout-card:hover { border-color: var(--accent); }
 .workout-card-body {
   display: block;
   width: 100%;
   text-align: left;
   color: inherit;
+  padding-right: 36px; /* the star's corner */
 }
 .workout-star {
   position: absolute;
-  top: 10px;
-  right: 10px;
+  top: 6px;
+  right: 6px;
   width: 40px;
   height: 40px;
   display: grid;
@@ -298,44 +301,76 @@ input.invalid,
   border-radius: 10px;
   color: var(--faint);
 }
-.workout-star svg { width: 22px; height: 22px; }
+.workout-star svg { width: 20px; height: 20px; }
 .workout-star.on { color: var(--gold); }
-/* The branch chip sits top-right too; the star takes that corner. */
-.workout-card-body .row .chip.gold { margin-right: 4px; }
-.workout-card-actions {
+/* Slim: name, two lines of description, the scheme on one line. */
+.workout-card-name {
+  display: block;
+  font-size: 15px;
+  line-height: 1.25;
+}
+.workout-card-desc {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  margin-top: 3px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.workout-card-scheme {
+  display: block;
+  margin-top: 3px;
+  font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.workout-card-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-top: 12px;
+  gap: 8px;
+  margin-top: 8px;
 }
-.workout-card-link {
-  color: var(--accent);
-  font-size: 13px;
-  font-weight: 700;
-  padding: 8px 0;
+.workout-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+.workout-card-tags .chip {
+  padding: 2px 7px;
+  gap: 4px;
+  font-size: 11.5px;
 }
 .workout-start-now {
   width: auto;
   flex: 0 0 auto;
+  padding: 6px 14px;
+  font-size: 13px;
 }
 
 /* --- Hunt library: search and filters --- */
 .hunt-search {
   width: 100%;
-  margin-top: 12px;
+  margin-top: 10px;
+  padding-top: 9px;
+  padding-bottom: 9px;
 }
 .filter-row {
   display: flex;
-  gap: 6px;
+  gap: 5px;
   overflow-x: auto;
-  padding: 10px 0 12px;
+  padding: 8px 0 6px;
   scrollbar-width: none;
 }
 .filter-row::-webkit-scrollbar { display: none; }
 .filter-chip {
   flex: 0 0 auto;
-  padding: 7px 12px;
+  padding: 4px 10px;
   border-radius: 999px;
   border: 1px solid var(--line);
   background: var(--panel-2);
@@ -2029,15 +2064,10 @@ textarea {
     align-items: stretch;
   }
 
-  .workout-card-actions {
+  .workout-card-foot {
     margin-top: auto;
-    padding-top: 12px;
+    padding-top: 8px;
     flex-wrap: wrap;
-  }
-
-  .workout-card .row {
-    flex-wrap: wrap;
-    gap: 8px;
   }
 
   .card-grid .title,

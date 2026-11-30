@@ -441,8 +441,10 @@ function TemplateCard({ t, favorite, best, onOpen, onStart, onToggleFavorite }: 
   onToggleFavorite: () => void;
 }) {
   const len = templateLength(t);
-  // The card body opens the details sheet; star and Start now are their own
-  // buttons beside it, never nested inside it.
+  const timed = t.plan.kind === "forTime" || (t.plan.kind === "ride" && t.plan.race === true);
+  // The card body opens the details sheet (its music too); star and Start
+  // are their own buttons beside it, never nested inside it. Slim on purpose:
+  // the Hunt is for scanning, the details sheet has the rest.
   return (
     <div className="card workout-card">
       <button
@@ -454,37 +456,28 @@ function TemplateCard({ t, favorite, best, onOpen, onStart, onToggleFavorite }: 
         <IconStar filled={favorite} />
       </button>
       <button className="workout-card-body" onClick={onOpen} aria-label={`View ${t.name}`}>
-        <span className="row" style={{ paddingRight: 40 }}>
-          <strong style={{ fontSize: 16 }}>{t.name}</strong>
+        <strong className="workout-card-name">{t.name}</strong>
+        <span className="workout-card-desc">{t.description}</span>
+        <span className="workout-card-scheme">{schemeOf(t.plan)}</span>
+      </button>
+      <div className="workout-card-foot">
+        <span className="workout-card-tags">
           <span className="chip gold">{t.branch}</span>
-        </span>
-        <span className="sub muted" style={{ display: "block", marginTop: 6, fontSize: 13 }}>
-          {t.description}
-        </span>
-        <span className="sub" style={{ display: "block", marginTop: 4, fontSize: 13 }}>
-          {schemeOf(t.plan)}
-        </span>
-        <span className="workout-card-chips">
           <span className={`chip level-${t.level}`}>{LEVEL_LABEL[t.level]}</span>
           {len && (
             <span className="chip accent">
-              <IconClock style={{ width: 14, height: 14 }} />{" "}
-              {len.exact ? `${formatSeconds(len.seconds)} on the clock` : `≈ ${Math.round(len.seconds / 60)} min`}
+              <IconClock style={{ width: 12, height: 12 }} />
+              {len.exact ? formatSeconds(len.seconds) : `≈ ${Math.round(len.seconds / 60)} min`}
             </span>
           )}
-          {(t.plan.kind === "forTime" || (t.plan.kind === "ride" && t.plan.race === true)) && (
+          {timed && (
             <span className="chip accent">
-              {best != null ? `Best ${formatSeconds(best)}` : "For time · no best yet"}
+              {best != null ? `Best ${formatSeconds(best)}` : "No best"}
             </span>
           )}
         </span>
-      </button>
-      <div className="workout-card-actions">
-        <button className="workout-card-link" onClick={onOpen}>
-          Details & music →
-        </button>
         <button className="btn primary sm workout-start-now" onClick={onStart} aria-label={`Start ${t.name} now`}>
-          Start now
+          Start
         </button>
       </div>
     </div>
