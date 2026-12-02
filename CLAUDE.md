@@ -102,7 +102,15 @@ change: it is the model's only manual.
    between poses): the guided player names each next pose as the move
    begins and shows its cues. A one-sided pose needs `side` declared on its `LIB`
    entry (which side the animation draws) so the player mirrors the right
-   one. Kind `logged` (its `exercises`) opens as a logged session. Every
+   one. Kind `logged` (its `exercises`) opens as a logged session; its
+   optional `targets` prescribe each exercise's sets (one fixed count per
+   set in what the metric counts, kg for a weighted lift), and the session
+   starts with one set per target. Each set shows its target and the owner
+   writes what was actually done beside it, with a comment if there is one
+   (`WorkoutSet.target`, `note`; `lib/targets.ts`). There is no tick: a set
+   is done once it holds numbers, a miss included (it is real work; the
+   target shows it fell short). Prescribed sets left empty are kept as not
+   done. Every
    template has a `level` (beginner / intermediate / advanced — how hard
    it is to start with); for time and logged plans, and rides whose length
    cannot be computed (kcal blocks, the free ride), carry `estimateMinutes`:

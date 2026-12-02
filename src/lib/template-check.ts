@@ -220,9 +220,44 @@ export function templateProblems(tpl: Template, exercises: readonly Exercise[]):
       break;
     }
 
-    case "logged":
+    case "logged": {
       fail(plan.exercises.length >= 1, `${name}: a logged session needs exercises`);
+      // Each set's target is what the session asks for and what it is
+      // measured against: one fixed count of what the exercise's metric
+      // counts, never a range, never a field the set cannot log.
+      const seen = new Set<string>();
+      (plan.targets ?? []).forEach((t, i) => {
+        const e = ex(t.exerciseId);
+        const where = `${name} targets[${i}] (${e.name})`;
+        fail(plan.exercises.includes(t.exerciseId), `${where}: not one of the plan's exercises`);
+        fail(!seen.has(t.exerciseId), `${where}: a second set list for the same exercise; give one`);
+        seen.add(t.exerciseId);
+        fail(t.sets.length >= 1 && t.sets.length <= 20, `${where}: needs 1-20 sets, got ${t.sets.length}`);
+        t.sets.forEach((st, j) => {
+          const at = `${where} set ${j + 1}`;
+          const has = { weight: st.weight !== undefined, reps: st.reps !== undefined, seconds: st.seconds !== undefined, meters: st.meters !== undefined };
+          switch (e.metric) {
+            case "weight_reps":
+              fail(has.reps && !has.seconds && !has.meters, `${at}: a weight_reps exercise takes reps (and kg), nothing else`);
+              break;
+            case "reps":
+              fail(has.reps && !has.weight && !has.seconds && !has.meters, `${at}: a reps exercise takes reps only`);
+              break;
+            case "time":
+              fail(has.seconds && !has.weight && !has.reps && !has.meters, `${at}: a time exercise takes seconds only`);
+              break;
+            case "distance_time":
+              fail(has.meters && !has.weight && !has.reps && !has.seconds, `${at}: a distance_time exercise takes meters only (the time is the result)`);
+              break;
+          }
+          if (st.reps !== undefined) fail(st.reps >= 1 && st.reps <= 100, `${at}: reps must be 1-100`);
+          if (st.weight !== undefined) fail(st.weight > 0 && st.weight <= 500, `${at}: kg must be above 0 and at most 500 (leave it out for bodyweight)`);
+          if (st.seconds !== undefined) fail(st.seconds >= 1 && st.seconds <= 3600, `${at}: seconds must be 1-3600`);
+          if (st.meters !== undefined) fail(st.meters >= 1 && st.meters <= 100_000, `${at}: meters must be 1-100000`);
+        });
+      });
       break;
+    }
   }
 
   if ((plan.kind === "forTime" || plan.kind === "logged" || plan.kind === "ride") && plan.estimateMinutes !== undefined) {

@@ -12,7 +12,7 @@ use serde_json::Value;
 use crate::legacy::{read_chat_item, read_template};
 
 use crate::model::{
-    enum_from_text, enum_text, BlobInfo, CalendarEntry, Chat, ChatEntry, DocumentValue, Guide, LibraryDocument, Memory, ChatItem, ChatMessage, Exercise, HeartRate, PersonalRecord, SavedProgram, Session, ThesisVersion,
+    enum_from_text, enum_text, BlobInfo, CalendarEntry, Chat, ChatEntry, DocumentValue, Guide, LibraryDocument, Memory, ChatItem, ChatMessage, Exercise, HeartRate, PersonalRecord, SavedProgram, Session, SetTarget, ThesisVersion,
     SessionEntry, Snapshot, WorkoutSet,
 };
 use crate::schema::{
@@ -117,6 +117,11 @@ struct SetRow {
     meters: Option<f64>,
     rpe: Option<f64>,
     done: bool,
+    target_weight: Option<f64>,
+    target_reps: Option<i32>,
+    target_seconds: Option<i32>,
+    target_meters: Option<i32>,
+    note: Option<String>,
 }
 
 #[derive(Queryable, Selectable, Insertable, AsChangeset)]
@@ -440,6 +445,11 @@ impl Store {
                                 meters: w.meters,
                                 rpe: w.rpe,
                                 done: w.done,
+                                target: match (w.target_weight, w.target_reps, w.target_seconds, w.target_meters) {
+                                    (None, None, None, None) => None,
+                                    (weight, reps, seconds, meters) => Some(SetTarget { weight, reps, seconds, meters }),
+                                },
+                                note: w.note,
                             })
                             .collect(),
                         id: e.id,
@@ -612,6 +622,11 @@ impl Store {
                     meters: w.meters,
                     rpe: w.rpe,
                     done: w.done,
+                    target_weight: w.target.as_ref().and_then(|t| t.weight),
+                    target_reps: w.target.as_ref().and_then(|t| t.reps),
+                    target_seconds: w.target.as_ref().and_then(|t| t.seconds),
+                    target_meters: w.target.as_ref().and_then(|t| t.meters),
+                    note: w.note.clone(),
                 })
             })
             .collect();

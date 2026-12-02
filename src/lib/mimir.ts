@@ -62,6 +62,7 @@ import {
   TemplateSchema,
 } from "./schema";
 import { samePlan, schemeOf, templateExerciseIds } from "./plan";
+import { missedTarget } from "./targets";
 
 /* ------------------------------ The spec's values -------------------------- */
 // Constants that follow the spec's named values (.spec/index.json, the
@@ -352,7 +353,7 @@ PROGRAMS. Use only exercise ids from the catalogue below (and ones you create); 
 - {"kind": "flow", steps: [{exerciseId, seconds 10-300, side?: "left"|"right"}], transition: seconds 0-60 to move between poses, note?}: yoga. A one-sided pose comes as a left step immediately followed by the same pose right, same hold.
 - {"kind": "forTime", stages: [{exerciseId, label, reps? | meters?}], scheme, estimateMinutes}: a fixed amount of work scored by time. Reps for reps/weight_reps exercises, meters for distance_time; the label states that number ("21 kettlebell swings", "400 m run" or "1.6 km run"). Scheme like "3 rounds: 400 m run · 21 kettlebell swings @ 24/16 kg · for time".
 - {"kind": "ride", segments: [{label, ftp: [low%, high%], seconds | kcal, cadence?: [lo, hi], hrZone?: 1-5}], race?: true exactly when any segment is kcal, scheme, estimateMinutes only when a segment is kcal}: the indoor bike. hrZone segments are at least 180 s and the scheme says "heart-rate zone N". Watts follow the owner's FTP.
-- {"kind": "logged", exercises: [ids], scheme, estimateMinutes}: strength work, sets written in by hand. The scheme gives sets × reps and loads ("5 × 5 @ 80 % 1RM · 3 × 8").
+- {"kind": "logged", exercises: [ids], scheme, estimateMinutes, targets?: [{exerciseId, sets: [one target per set, in order]}]}: strength work, sets written in by hand. The scheme gives sets × reps and loads ("5 × 5 @ 80 % 1RM · 3 × 8"). targets is what the owner logs against: each set shows its target, the owner writes what was actually done beside it (and a comment when there is one), so a miss is visible. Give targets for every exercise whenever you prescribe sets: one fixed count per set, never a range, in what the exercise's metric counts: weight_reps {reps, weight in kg (leave weight out for bodyweight)}, reps {reps}, time {seconds}, distance_time {meters}. Work the kg out from get_records and get_progress (the owner's estimated 1RM), in steps the gym has (2.5 kg). Keep the scheme in line with the targets.
 
 Interval, EMOM and flow schemes are written by the app from the numbers; give them no scheme (a short note, like "both sides", is appended). No other fields anywhere: an unknown field is an error.
 
@@ -670,14 +671,24 @@ function getHistory(data: AppData, args: z.infer<typeof HistoryArgs>): string {
     const start = new Date(s.date).getTime();
     const minutes = s.finishedAt ? Math.round((new Date(s.finishedAt).getTime() - start) / 60000) : undefined;
     const entries = s.entries.map((e) => {
-      const sets = e.sets.filter((x) => x.done).map((x) =>
-        [
-          x.weight != null ? `${x.weight}kg` : "",
-          x.reps != null ? `×${x.reps}` : "",
-          x.seconds != null ? `${Math.round(x.seconds)}s` : "",
-          x.meters != null ? `${x.meters}m` : "",
-          x.rpe != null ? `@RPE${x.rpe}` : "",
-        ].join(""));
+      // What was done, against its target where the program set one, with
+      // the owner's comment: "27.5kg×8 (target 27.5kg×12, missed) "stalled at 8"".
+      const sets = e.sets.filter((x) => x.done || x.note !== undefined || x.target !== undefined).map((x) => {
+        const did = x.done
+          ? [
+            x.weight != null ? `${x.weight}kg` : "",
+            x.reps != null ? `×${x.reps}` : "",
+            x.seconds != null ? `${Math.round(x.seconds)}s` : "",
+            x.meters != null ? `${x.meters}m` : "",
+            x.rpe != null ? `@RPE${x.rpe}` : "",
+          ].join("")
+          : "not done";
+        const t = x.target;
+        const target = t
+          ? ` (target ${[t.weight != null ? `${t.weight}kg` : "", t.reps != null ? `×${t.reps}` : "", t.seconds != null ? `${t.seconds}s` : "", t.meters != null ? `${t.meters}m` : ""].join("")}${missedTarget(x) ? ", missed" : ""})`
+          : "";
+        return `${did}${target}${x.note !== undefined ? ` "${x.note}"` : ""}`;
+      });
       return `${exName.get(e.exerciseId) ?? e.exerciseId}: ${sets.join(", ") || "no sets done"}`;
     });
     const watch = matches.get(s.id);

@@ -108,6 +108,18 @@ export const ExerciseSchema = z.strictObject({
 });
 
 /** A single logged set. Weights in kg, distances in metres. */
+/**
+ * What one set is meant to be, as its program prescribes it: the count the
+ * exercise's metric measures (reps, seconds or metres), with kg for a
+ * weighted lift. One fixed count, never a range.
+ */
+export const SetTargetSchema = z.strictObject({
+  weight: z.number().optional(),
+  reps: z.int().optional(),
+  seconds: z.int().optional(),
+  meters: z.int().optional(),
+});
+
 export const WorkoutSetSchema = z.strictObject({
   id,
   weight: z.number().optional(),
@@ -116,7 +128,16 @@ export const WorkoutSetSchema = z.strictObject({
   meters: z.number().optional(),
   /** Rate of perceived exertion, 1-10. */
   rpe: z.number().optional(),
+  /**
+   * Performed work. In a logged session a set is done once it holds what
+   * was actually lifted (there is no tick); the players log theirs undone,
+   * so their prescribed amounts are never filed as records.
+   */
   done: z.boolean(),
+  /** What the program prescribed for this set; the fields above are what was done. */
+  target: SetTargetSchema.optional(),
+  /** The owner's comment on the set: "stalled at 9, left shoulder". */
+  note: text.optional(),
 });
 
 export const SessionEntrySchema = z.strictObject({
@@ -230,6 +251,9 @@ export const RideSegmentSchema = z.strictObject({
  * the guided kinds' scheme is computed from their numbers (`schemeOf`):
  * nothing is stored twice.
  */
+/** One exercise's prescribed sets in a logged plan. */
+export const LoggedTargetSchema = z.strictObject({ exerciseId: id, sets: z.array(SetTargetSchema) });
+
 export const PlanSchema = z.discriminatedUnion("kind", [
   /** A guided circuit: every station timed, the same work and rest. */
   z.strictObject({
@@ -285,6 +309,8 @@ export const PlanSchema = z.discriminatedUnion("kind", [
     exercises: z.array(id),
     scheme: label,
     estimateMinutes: z.int(),
+    /** Each exercise's sets as prescribed, in order: the session starts with them as targets. */
+    targets: z.array(LoggedTargetSchema).optional(),
   }),
 ]);
 

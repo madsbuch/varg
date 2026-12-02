@@ -4,6 +4,7 @@ import type {
   PersonalRecord,
   Session,
   SessionEntry,
+  SetTarget,
   WorkoutSet,
 } from "../types";
 import { EX, seedExercises } from "./seed";
@@ -177,6 +178,16 @@ export function newEntry(exerciseId: string, sets = 3): SessionEntry {
     exerciseId,
     sets: Array.from({ length: sets }, () => emptySet()),
   };
+}
+
+/**
+ * A logged program's exercise as the session starts it: one set per
+ * prescribed set, each carrying its target and nothing done yet; one empty
+ * set where the program prescribes none.
+ */
+export function entryWithTargets(exerciseId: string, targets: readonly SetTarget[] | undefined): SessionEntry {
+  if (!targets || targets.length === 0) return newEntry(exerciseId, 1);
+  return { id: uid("entry"), exerciseId, sets: targets.map((target) => ({ ...emptySet(), target: { ...target } })) };
 }
 
 export function newSession(name: string): Session {

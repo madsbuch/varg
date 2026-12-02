@@ -1,5 +1,5 @@
 use super::*;
-use crate::model::{Author, DocKind, DocStatus, DocumentValue, LibraryDocument, ThesisVersion, ValueFlag, Category, Recovery, ChatItem, ChatMessage, GearId, Intensity, Level, Metric, MusicProfile, PerSide, Plan, PrKind, SetId, Side, Template};
+use crate::model::{Author, DocKind, DocStatus, DocumentValue, LibraryDocument, ThesisVersion, ValueFlag, Category, Recovery, SetTarget, ChatItem, ChatMessage, GearId, Intensity, Level, Metric, MusicProfile, PerSide, Plan, PrKind, SetId, Side, Template};
 use std::path::PathBuf;
 
 fn temp_db(name: &str) -> PathBuf {
@@ -28,7 +28,7 @@ fn exercise(id: &str) -> Exercise {
 }
 
 fn set(id: &str, reps: i32) -> WorkoutSet {
-    WorkoutSet { id: id.into(), weight: None, reps: Some(reps), seconds: None, meters: None, rpe: None, done: true }
+    WorkoutSet { id: id.into(), weight: None, reps: Some(reps), seconds: None, meters: None, rpe: None, done: true, target: None, note: None }
 }
 
 /// An in-memory store without the first programs the migrations put in.
@@ -52,7 +52,16 @@ fn session() -> Session {
             id: "e1".into(),
             exercise_id: "ex-push-up".into(),
             note: Some("good".into()),
-            sets: vec![set("w1", 20), set("w2", 18)],
+            // The second set missed its target, and says why.
+            sets: vec![
+                set("w1", 20),
+                WorkoutSet {
+                    weight: Some(27.5),
+                    target: Some(SetTarget { weight: Some(27.5), reps: Some(20), seconds: None, meters: None }),
+                    note: Some("stalled at 18".into()),
+                    ..set("w2", 18)
+                },
+            ],
         }],
     }
 }
@@ -70,7 +79,7 @@ fn fresh_database_records_the_versions_drizzle_files_map_to() {
     for (_, v) in DRIZZLE_TO_DIESEL {
         assert!(versions.iter().any(|x| x == v), "migration {v} not recorded: {versions:?}");
     }
-    assert_eq!(versions.len(), 11);
+    assert_eq!(versions.len(), 12);
 }
 
 #[test]
@@ -82,7 +91,7 @@ fn schema_matches_migrations() {
         ("session_entries", &["id", "session_id", "exercise_id", "position", "note"]),
         ("sessions", &["id", "name", "date", "finished_at", "template_id", "note", "heart_rate", "program"]),
         ("settings", &["key", "value"]),
-        ("workout_sets", &["id", "entry_id", "session_id", "position", "weight", "reps", "seconds", "meters", "rpe", "done"]),
+        ("workout_sets", &["id", "entry_id", "session_id", "position", "weight", "reps", "seconds", "meters", "rpe", "done", "target_weight", "target_reps", "target_seconds", "target_meters", "note"]),
         ("programs", &["id", "template", "saved_at", "one_off"]),
         ("calendar", &["id", "date", "template_id", "note", "created_at"]),
         ("mimir_items", &["id", "seq", "body", "chat_id"]),
@@ -240,7 +249,7 @@ fn unreadable_rows_are_named_not_dropped_quietly() {
             diesel::sql_query("INSERT INTO programs (id, template, saved_at) VALUES ('mimir-bad', '[1,2]', 'now')").execute(c)?;
             diesel::sql_query("INSERT INTO sessions (id, name, date, heart_rate) VALUES ('h', 'H', 'd', '{oops')").execute(c)?;
             diesel::sql_query("INSERT INTO session_entries VALUES ('he', 'h', 'ex-push-up', 0, NULL)").execute(c)?;
-            diesel::sql_query("INSERT INTO workout_sets VALUES ('hw', 'he', 'h', 0, NULL, 5.5, NULL, NULL, NULL, 1)").execute(c)?;
+            diesel::sql_query("INSERT INTO workout_sets (id, entry_id, session_id, position, weight, reps, seconds, meters, rpe, done) VALUES ('hw', 'he', 'h', 0, NULL, 5.5, NULL, NULL, NULL, 1)").execute(c)?;
             Ok(())
         })
         .expect("seed");
@@ -594,7 +603,7 @@ fn old_shape_programs_and_cards_are_converted_once() {
     assert_eq!(snap.programs[0].template, Template { name: "Old Circuit".into(), ..template("mimir-old") });
     assert_eq!(
         snap.programs[1].template.plan,
-        Plan::Logged { exercises: vec!["ex-back-squat".into()], scheme: "5 × 5".into(), estimate_minutes: 45 }
+        Plan::Logged { exercises: vec!["ex-back-squat".into()], scheme: "5 × 5".into(), estimate_minutes: 45, targets: None }
     );
     match &snap.mimir_items[0].body {
         ChatItem::Program { template: t, saved, .. } => {
@@ -607,6 +616,24 @@ fn old_shape_programs_and_cards_are_converted_once() {
     let stored: String = store.with(|c| Ok(programs::table.find("mimir-old").select(programs::template).first(c)?)).expect("row");
     assert!(stored.contains(r#""plan":{"kind":"interval""#), "{stored}");
     assert_eq!(store.load().expect("again").programs, snap.programs);
+}
+
+/// A logged plan's targets are stored with the program, set by set.
+#[test]
+fn logged_targets_round_trip() {
+    let store = store_without_programs();
+    let plan = Plan::Logged {
+        exercises: vec!["ex-back-squat".into()],
+        scheme: "3 × 5 @ 100 kg".into(),
+        estimate_minutes: 40,
+        targets: Some(vec![crate::model::LoggedTarget {
+            exercise_id: "ex-back-squat".into(),
+            sets: vec![SetTarget { weight: Some(100.0), reps: Some(5), seconds: None, meters: None }; 3],
+        }]),
+    };
+    let t = Template { plan, ..template("mimir-squat") };
+    store.save_program(&SavedProgram { id: t.id.clone(), template: t.clone(), saved_at: "a".into(), one_off: false }).expect("save");
+    assert_eq!(store.load().expect("load").programs[0].template, t);
 }
 
 /// A session keeps the program as it was started, whatever happens to the
@@ -695,7 +722,7 @@ fn enums_match_the_app() {
         Plan::Flow { steps: vec![], transition: 0, note: None },
         Plan::ForTime { stages: vec![], scheme: String::new(), estimate_minutes: 0 },
         Plan::Ride { segments: vec![], race: None, free: None, scheme: String::new(), estimate_minutes: None },
-        Plan::Logged { exercises: vec![], scheme: String::new(), estimate_minutes: 0 },
+        Plan::Logged { exercises: vec![], scheme: String::new(), estimate_minutes: 0, targets: None },
     ]
     .iter()
     .map(|p| serde_json::to_value(p).expect("json")["kind"].as_str().unwrap_or_default().to_owned())

@@ -15,7 +15,7 @@
     "android:init": "tauri android init",
     "android:dev": "tauri android dev",
     "android:build": "tauri android build --apk",
-    "test": "bun test scripts/score.test.ts scripts/music-choice.test.ts scripts/beatgrid.test.ts scripts/melspec.test.ts scripts/wod.test.ts scripts/fortime.test.ts scripts/bike.test.ts scripts/hr.test.ts scripts/animations.test.ts scripts/garmin.test.ts scripts/gear.test.ts scripts/mimir.test.ts scripts/counsel.test.ts scripts/markdown.test.ts scripts/spec.test.ts scripts/settings.test.ts scripts/keyboard.test.ts scripts/calendar.test.ts scripts/first-programs.test.ts scripts/exercises.test.ts scripts/memories.test.ts scripts/form.test.ts scripts/progress.test.ts scripts/library.test.ts scripts/store.test.ts",
+    "test": "bun test scripts/score.test.ts scripts/music-choice.test.ts scripts/beatgrid.test.ts scripts/melspec.test.ts scripts/wod.test.ts scripts/fortime.test.ts scripts/bike.test.ts scripts/hr.test.ts scripts/animations.test.ts scripts/garmin.test.ts scripts/gear.test.ts scripts/mimir.test.ts scripts/counsel.test.ts scripts/markdown.test.ts scripts/spec.test.ts scripts/settings.test.ts scripts/keyboard.test.ts scripts/calendar.test.ts scripts/first-programs.test.ts scripts/exercises.test.ts scripts/memories.test.ts scripts/form.test.ts scripts/progress.test.ts scripts/library.test.ts scripts/store.test.ts scripts/targets.test.ts",
     "lint": "eslint src scripts",
     "voice:probe": "bun run scripts/kie-voice-probe.ts"
   },

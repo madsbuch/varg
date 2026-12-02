@@ -46,7 +46,11 @@ export function sessionWire(s: Session) {
       id: e.id,
       exerciseId: e.exerciseId,
       note: e.note,
-      sets: e.sets.map((w) => ({ id: w.id, weight: w.weight, reps: w.reps, seconds: w.seconds, meters: w.meters, rpe: w.rpe, done: w.done })),
+      sets: e.sets.map((w) => ({
+        id: w.id, weight: w.weight, reps: w.reps, seconds: w.seconds, meters: w.meters, rpe: w.rpe, done: w.done,
+        target: w.target ? { weight: w.target.weight, reps: w.target.reps, seconds: w.target.seconds, meters: w.target.meters } : undefined,
+        note: w.note,
+      })),
     })),
   };
 }

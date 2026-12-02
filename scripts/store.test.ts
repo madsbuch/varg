@@ -88,7 +88,7 @@ const session: Session = {
   templateId: "tpl-varg-18",
   program: must(firstPrograms().find((t) => t.id === "tpl-varg-18")),
   heartRate: { avg: 142, max: 171, every: 5, trace: [120, 150], recovery: { start: 168, after60: 131 } },
-  entries: [{ id: "e1", exerciseId: "ex-push-up", sets: [{ id: "w1", reps: 20, done: true }, { id: "w2", weight: 60, reps: 5, rpe: 8, done: false }] }],
+  entries: [{ id: "e1", exerciseId: "ex-push-up", sets: [{ id: "w1", reps: 20, done: true }, { id: "w2", weight: 60, reps: 5, rpe: 8, done: false }, { id: "w3", weight: 60, reps: 3, done: true, target: { weight: 60, reps: 5 }, note: "stalled at 3" }, { id: "w4", done: false, target: { seconds: 60 }, note: "no rack free" }] }],
 };
 const emomTpl = must(firstPrograms().find((t) => t.plan.kind === "emom"));
 const items: ChatItem[] = [

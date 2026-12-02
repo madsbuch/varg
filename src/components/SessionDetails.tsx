@@ -11,6 +11,7 @@ import { HeartRateCard } from "./HeartRate";
 import { IconTrash, IconTrophy } from "./icons";
 import { WatchCard } from "./Watch";
 import { matchSessions, useGarmin } from "../lib/garmin";
+import { missedTarget, setHasData, targetText } from "../lib/targets";
 
 /** Wall-clock length of a finished session, or undefined if it never finished. */
 export function sessionSeconds(s: Session): number | undefined {
@@ -143,7 +144,16 @@ export function SessionDetails({ session, onClose }: { session: Session; onClose
                 <div className="title" style={{ fontWeight: 700 }}>{ex?.name ?? "Unknown exercise"}</div>
                 <ol style={{ margin: "6px 0 0", paddingLeft: 22, fontSize: 14 }}>
                   {entry.sets.map((set) => (
-                    <li key={set.id}>{formatSet(set, ex)}</li>
+                    <li key={set.id}>
+                      {/* A prescribed or commented set with nothing in it was not done. */}
+                      {!setHasData(set) && (set.note !== undefined || set.target !== undefined) ? "Not done" : formatSet(set, ex)}
+                      {set.target && ex && (
+                        <span style={{ color: missedTarget(set) || !setHasData(set) ? "var(--danger)" : "var(--faint)" }}>
+                          {" "}· target {targetText(ex.metric, set.target)}
+                        </span>
+                      )}
+                      {set.note && <div className="muted" style={{ fontSize: 13 }}>{set.note}</div>}
+                    </li>
                   ))}
                 </ol>
                 {entry.note && <p className="muted" style={{ margin: "6px 0 0", fontSize: 13 }}>{entry.note}</p>}

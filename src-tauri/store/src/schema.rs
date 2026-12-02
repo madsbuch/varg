@@ -70,6 +70,11 @@ diesel::table! {
         meters -> Nullable<Double>,
         rpe -> Nullable<Double>,
         done -> Bool,
+        target_weight -> Nullable<Double>,
+        target_reps -> Nullable<Integer>,
+        target_seconds -> Nullable<Integer>,
+        target_meters -> Nullable<Integer>,
+        note -> Nullable<Text>,
     }
 }
 

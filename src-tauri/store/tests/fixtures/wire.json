@@ -1002,6 +1002,25 @@
               "reps": 5,
               "rpe": 8,
               "done": false
+            },
+            {
+              "id": "w3",
+              "weight": 60,
+              "reps": 3,
+              "done": true,
+              "target": {
+                "weight": 60,
+                "reps": 5
+              },
+              "note": "stalled at 3"
+            },
+            {
+              "id": "w4",
+              "done": false,
+              "target": {
+                "seconds": 60
+              },
+              "note": "no rack free"
             }
           ]
         }

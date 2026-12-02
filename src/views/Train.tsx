@@ -13,7 +13,7 @@ import { useApp } from "../lib/app-context";
 import {
   deleteSession,
   emptySet,
-  newEntry,
+  entryWithTargets,
   newSession,
   upsertSession,
 } from "../lib/store";
@@ -45,8 +45,10 @@ import { loadFavorites, saveFavorites } from "../lib/favorites";
 import { unlockAudio } from "../lib/beep";
 import { ConfirmSheet, Sheet } from "../components/ui";
 import { ExerciseSheet } from "../components/ExerciseSheet";
+import { missedTarget, setHasData, targetText } from "../lib/targets";
 import {
   IconBook,
+  IconChats,
   IconCheck,
   IconClock,
   IconFlag,
@@ -69,12 +71,6 @@ import { isGuided, libraryKind, schemeOf, templateExerciseIds } from "../lib/pla
 import type { LibraryKind } from "../lib/plan";
 
 /** A set counts as "filled" when the athlete entered any data for it. */
-function setHasData(s: WorkoutSet): boolean {
-  return (
-    s.weight != null || s.reps != null || s.seconds != null || s.meters != null
-  );
-}
-
 /** How a template runs when started — the library's filter categories. */
 type Kind = LibraryKind;
 const kindOf = (t: Template): Kind => libraryKind(t.plan.kind);
@@ -283,7 +279,8 @@ function StartScreen({ openId }: { openId: string | null }) {
       s.templateId = tpl.id;
       s.program = tpl;
       s.note = schemeOf(plan);
-      s.entries = templateExerciseIds(tpl).map((id) => newEntry(id, 1));
+      const targets = plan.targets ?? [];
+      s.entries = templateExerciseIds(tpl).map((id) => entryWithTargets(id, targets.find((t) => t.exerciseId === id)?.sets));
       return upsertSession(d, s);
     });
   };
@@ -494,7 +491,6 @@ function ActiveSession({ session }: { session: Session }) {
   const { data, update } = useApp();
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [confirmEmptyFinish, setConfirmEmptyFinish] = useState(false);
-  const [confirmUnchecked, setConfirmUnchecked] = useState(false);
   const exById = useMemo(
     () => new Map(data.exercises.map((e) => [e.id, e])),
     [data.exercises],
@@ -504,51 +500,36 @@ function ActiveSession({ session }: { session: Session }) {
     update((d) => upsertSession(d, fn(structuredClone(session))));
   };
 
-  const filledSets = session.entries.reduce(
-    (a, e) => a + e.sets.filter((s) => s.done || setHasData(s)).length,
-    0,
-  );
-  const doneSets = session.entries.reduce(
-    (a, e) => a + e.sets.filter((s) => s.done).length,
-    0,
-  );
-
-  const uncheckedWithData = session.entries.reduce(
-    (a, e) => a + e.sets.filter((s) => !s.done && setHasData(s)).length,
-    0,
-  );
+  const allSets = session.entries.flatMap((e) => e.sets);
+  const filledSets = allSets.filter(setHasData).length;
+  const missedSets = allSets.filter(missedTarget).length;
+  // A prescribed set is kept, done or not: target against actual includes
+  // what was skipped. So is a set with a comment ("no cable free").
+  const kept = (set: WorkoutSet) => setHasData(set) || set.note !== undefined || set.target !== undefined;
 
   const finish = () => {
-    if (filledSets === 0) {
+    if (!allSets.some((set) => setHasData(set) || set.note !== undefined)) {
       setConfirmEmptyFinish(true);
       return;
     }
-    // A set with data but no tick is how you record a missed attempt, so
-    // ask before promoting them — never assume.
-    if (uncheckedWithData > 0) {
-      setConfirmUnchecked(true);
-      return;
-    }
-    doFinish(false);
+    doFinish();
   };
 
   /**
-   * Close out. The checkbox is the only gate on PR detection, so finishing
-   * must not touch `done` unless the athlete explicitly asked for it.
+   * Close out. There is no tick: a set is done when it holds what was
+   * actually lifted, a miss included (it is real work; the target shows it
+   * was short). Sessions started before carry ticks of their own, so every
+   * set with numbers is made done here as well.
    */
-  const doFinish = (markUnchecked: boolean) => {
+  const doFinish = () => {
     update((d) => {
       const s = structuredClone(session);
-      if (markUnchecked) {
-        for (const entry of s.entries) {
-          for (const set of entry.sets) {
-            if (setHasData(set)) set.done = true;
-          }
-        }
+      for (const entry of s.entries) {
+        for (const set of entry.sets) set.done = setHasData(set);
       }
-      // Empty planned sets and untouched exercises are not performed work.
+      // Empty sets nobody prescribed are not performed work.
       s.entries = s.entries
-        .map((entry) => ({ ...entry, sets: entry.sets.filter((set) => set.done || setHasData(set)) }))
+        .map((entry) => ({ ...entry, sets: entry.sets.filter(kept) }))
         .filter((entry) => entry.sets.length > 0);
       s.finishedAt = new Date().toISOString();
       return upsertSession(d, s);
@@ -581,8 +562,8 @@ function ActiveSession({ session }: { session: Session }) {
       <div style={{ display: "flex", gap: 8 }}>
         <SessionTimer start={session.date} />
         <div className="chip accent">
-          <IconCheck style={{ width: 14, height: 14 }} /> {doneSets} done ·{" "}
-          {filledSets} logged
+          <IconCheck style={{ width: 14, height: 14 }} /> {filledSets}/{allSets.length} sets
+          {missedSets > 0 ? ` · ${missedSets} missed` : ""}
         </div>
       </div>
 
@@ -648,45 +629,9 @@ function ActiveSession({ session }: { session: Session }) {
           message="No sets have any data. Finish anyway?"
           confirmLabel="Finish"
           danger={false}
-          onConfirm={() => { doFinish(false); }}
+          onConfirm={() => { doFinish(); }}
           onClose={() => { setConfirmEmptyFinish(false); }}
         />
-      )}
-      {confirmUnchecked && (
-        // Two outcomes, so this can't be a ConfirmSheet: dismissing must
-        // return to the session, not silently finish it — a finished
-        // session can no longer be edited.
-        <Sheet
-          title="Unchecked sets"
-          onClose={() => { setConfirmUnchecked(false); }}
-        >
-          <p className="muted" style={{ marginTop: 0 }}>
-            {uncheckedWithData} set{uncheckedWithData === 1 ? " has" : "s have"}{" "}
-            data but {uncheckedWithData === 1 ? "is" : "are"} not ticked.
-            Unticked sets count as failed attempts: they stay out of your
-            records.
-          </p>
-          <div className="btn-row" style={{ marginTop: 16 }}>
-            <button
-              className="btn ghost"
-              onClick={() => {
-                setConfirmUnchecked(false);
-                doFinish(false);
-              }}
-            >
-              Finish as-is
-            </button>
-            <button
-              className="btn primary"
-              onClick={() => {
-                setConfirmUnchecked(false);
-                doFinish(true);
-              }}
-            >
-              Mark them done
-            </button>
-          </div>
-        </Sheet>
       )}
     </div>
   );
@@ -734,11 +679,18 @@ function EntryCard({
   const [confirmRemoveSet, setConfirmRemoveSet] = useState<string | null>(null);
   // How to do it, mid-session: the same sheet as the Lore's exercise library.
   const [guide, setGuide] = useState(false);
-  const logged = entry.sets.filter(setHasData).length;
+  const logged = entry.sets.filter((s) => setHasData(s) || s.note !== undefined).length;
+  // Sets whose comment field is open; one with a comment always shows it.
+  const [noting, setNoting] = useState<ReadonlySet<string>>(() => new Set());
 
+  // No tick: a set is done exactly when it holds what was done.
   const setField = (setId: string, field: Partial<WorkoutSet>) =>
     { onChange((e) => {
-      e.sets = e.sets.map((s) => (s.id === setId ? { ...s, ...field } : s));
+      e.sets = e.sets.map((s) => {
+        if (s.id !== setId) return s;
+        const next = { ...s, ...field };
+        return { ...next, done: setHasData(next) };
+      });
       return e;
     }); };
 
@@ -757,7 +709,7 @@ function EntryCard({
     }); };
 
   const askRemoveSet = (s: WorkoutSet) => {
-    if (setHasData(s)) setConfirmRemoveSet(s.id);
+    if (setHasData(s) || s.note !== undefined) setConfirmRemoveSet(s.id);
     else removeSet(s.id);
   };
 
@@ -810,17 +762,26 @@ function EntryCard({
             s.reps > 0 &&
             bestPr > 0 &&
             estimate1RM(s.weight, s.reps) > bestPr;
+          const target = s.target;
+          const missed = missedTarget(s);
+          const noteOpen = noting.has(s.id) || s.note !== undefined;
           return (
             <div
               key={s.id}
               className="set-row"
               style={{ gridTemplateColumns: gridTemplate(cols.length) }}
             >
+              {target && (
+                <div className={`set-target${missed ? " missed" : ""}`} style={{ gridColumn: "1 / -1" }}>
+                  Target {targetText(exercise.metric, target)}{missed ? " · missed" : ""}
+                </div>
+              )}
               <div className="set-idx">{i + 1}</div>
               {cols.map((c) => {
-                // The set above is a hint, not a value: it greys out and is
-                // never logged unless the athlete types it.
-                const hint = prev ? c.get(prev) : "";
+                // The target, else the set above: a hint, not a value. It
+                // greys out and is never logged unless the athlete types it.
+                const fromTarget = target ? c.get({ id: s.id, done: false, ...target }) : "";
+                const hint = fromTarget !== "" ? fromTarget : prev ? c.get(prev) : "";
                 return (
                   <NumInput
                     key={c.key}
@@ -834,13 +795,26 @@ function EntryCard({
               })}
               <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
                 <button
-                  className={`check ${s.done ? "on" : ""}`}
-                  onClick={() => { setField(s.id, { done: !s.done }); }}
-                  aria-label="Toggle done"
+                  className={`check ${noteOpen ? "on" : ""}`}
+                  onClick={() => {
+                    setNoting((open) => {
+                      const next = new Set(open);
+                      if (next.has(s.id)) next.delete(s.id);
+                      else next.add(s.id);
+                      return next;
+                    });
+                  }}
+                  aria-label="Comment"
                 >
-                  <IconCheck />
+                  <IconChats />
                 </button>
               </div>
+              {noteOpen && (
+                <SetNote
+                  initial={s.note ?? ""}
+                  onChange={(text) => { setField(s.id, { note: text.trim() === "" ? undefined : text }); }}
+                />
+              )}
               {isPr && (
                 <div className="pr-badge" style={{ gridColumn: "1 / -1", marginTop: 2 }}>
                   ★ On pace for a new 1RM
@@ -892,6 +866,26 @@ function EntryCard({
 }
 
 /* ------------------------------- Set inputs ------------------------------ */
+
+/** A set's comment ("stalled at 9, left shoulder"), saved as it is typed. */
+function SetNote({ initial, onChange }: { initial: string; onChange: (text: string) => void }) {
+  const [text, setText] = useState(initial);
+  return (
+    <input
+      className="set-note"
+      style={{ gridColumn: "1 / -1" }}
+      type="text"
+      placeholder="Comment"
+      aria-label="Comment"
+      maxLength={200}
+      value={text}
+      onChange={(e) => {
+        setText(e.target.value);
+        onChange(e.target.value);
+      }}
+    />
+  );
+}
 
 interface Col {
   key: string;

@@ -189,6 +189,34 @@ pub struct WorkoutSet {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rpe: Option<f64>,
     pub done: bool,
+    /// What the program prescribed for this set; the fields above are what was done.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<SetTarget>,
+    /// The owner's comment on the set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+}
+
+/// One set as prescribed (SetTargetSchema).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SetTarget {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weight: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reps: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seconds: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub meters: Option<i32>,
+}
+
+/// One exercise's prescribed sets in a logged plan (LoggedTargetSchema).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct LoggedTarget {
+    pub exercise_id: String,
+    pub sets: Vec<SetTarget>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -433,6 +461,8 @@ pub enum Plan {
         exercises: Vec<String>,
         scheme: String,
         estimate_minutes: i32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        targets: Option<Vec<LoggedTarget>>,
     },
 }
 

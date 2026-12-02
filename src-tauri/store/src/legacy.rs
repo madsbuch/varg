@@ -122,6 +122,7 @@ impl OldTemplate {
                 exercises: self.exercise_ids,
                 scheme: self.scheme,
                 estimate_minutes: needs_estimate(&self.id, "logged", self.estimate_minutes)?,
+                targets: None,
             }
         };
         Ok(Template {

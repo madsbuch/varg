@@ -40,6 +40,8 @@ import type {
   TemplateSchema,
   ToolCallSchema,
   WorkoutSetSchema,
+  SetTargetSchema,
+  LoggedTargetSchema,
 } from "./lib/schema";
 
 /**
@@ -51,6 +53,8 @@ export type Metric = z.infer<typeof MetricSchema>;
 export type Category = z.infer<typeof CategorySchema>;
 export type Exercise = z.infer<typeof ExerciseSchema>;
 export type WorkoutSet = z.infer<typeof WorkoutSetSchema>;
+export type SetTarget = z.infer<typeof SetTargetSchema>;
+export type LoggedTarget = z.infer<typeof LoggedTargetSchema>;
 export type SessionEntry = z.infer<typeof SessionEntrySchema>;
 export type Session = z.infer<typeof SessionSchema>;
 export type HeartRate = z.infer<typeof HeartRateSchema>;
