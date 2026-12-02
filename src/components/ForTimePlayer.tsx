@@ -331,8 +331,8 @@ export default function ForTimePlayer({
   // which is recognised by its start time (the logged session's date).
   const sessions = data.sessions;
   const previousBest = useMemo(
-    () => (done ? bestForTime(sessions, config.templateId, stages.length, startedAt) : undefined),
-    [done, sessions, config.templateId, stages.length, startedAt],
+    () => (done ? bestForTime(sessions, config.templateId, stages.length, startedAt, config.program?.plan) : undefined),
+    [done, sessions, config.templateId, stages.length, startedAt, config.program],
   );
 
   const splits = splitsFrom(marks);

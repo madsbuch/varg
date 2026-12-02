@@ -45,6 +45,7 @@ fn session() -> Session {
         date: "2026-11-17T08:00:00.000Z".into(),
         finished_at: Some("2026-11-17T08:18:00.000Z".into()),
         template_id: Some("tpl-varg-18".into()),
+        program: Some(template("tpl-varg-18")),
         note: None,
         heart_rate: Some(HeartRate { avg: 142.0, max: 171.0, every: 5.0, trace: vec![120.0, 150.0], recovery: Some(Recovery { start: 168.0, after60: 131.0 }) }),
         entries: vec![SessionEntry {
@@ -69,7 +70,7 @@ fn fresh_database_records_the_versions_drizzle_files_map_to() {
     for (_, v) in DRIZZLE_TO_DIESEL {
         assert!(versions.iter().any(|x| x == v), "migration {v} not recorded: {versions:?}");
     }
-    assert_eq!(versions.len(), 10);
+    assert_eq!(versions.len(), 11);
 }
 
 #[test]
@@ -79,7 +80,7 @@ fn schema_matches_migrations() {
         ("exercises", &["id", "name", "category", "metric", "muscles", "built_in", "guide"]),
         ("personal_records", &["id", "exercise_id", "kind", "value", "reps", "date", "session_id", "note", "manual"]),
         ("session_entries", &["id", "session_id", "exercise_id", "position", "note"]),
-        ("sessions", &["id", "name", "date", "finished_at", "template_id", "note", "heart_rate"]),
+        ("sessions", &["id", "name", "date", "finished_at", "template_id", "note", "heart_rate", "program"]),
         ("settings", &["key", "value"]),
         ("workout_sets", &["id", "entry_id", "session_id", "position", "weight", "reps", "seconds", "meters", "rpe", "done"]),
         ("programs", &["id", "template", "saved_at", "one_off"]),
@@ -606,6 +607,34 @@ fn old_shape_programs_and_cards_are_converted_once() {
     let stored: String = store.with(|c| Ok(programs::table.find("mimir-old").select(programs::template).first(c)?)).expect("row");
     assert!(stored.contains(r#""plan":{"kind":"interval""#), "{stored}");
     assert_eq!(store.load().expect("again").programs, snap.programs);
+}
+
+/// A session keeps the program as it was started, whatever happens to the
+/// program after: changed, deleted, or kept in an older template shape.
+#[test]
+fn a_session_keeps_its_program_as_run() {
+    let store = store_without_programs();
+    let mut s = session();
+    s.id = "s-old".into();
+    s.program = None;
+    store.save_session(&session()).expect("save");
+    store.save_session(&s).expect("save without");
+    let snap = store.load().expect("load");
+    assert!(snap.problems.is_empty(), "{:?}", snap.problems);
+    let kept = snap.sessions.iter().find(|x| x.id == "s1").expect("s1");
+    assert_eq!(kept.program, Some(template("tpl-varg-18")));
+    assert_eq!(snap.sessions.iter().find(|x| x.id == "s-old").expect("s-old").program, None);
+
+    let old = r#"{"id":"tpl-varg-18","name":"Old Circuit","branch":"Mímir","description":"x","scheme":"3 rounds · 1 stations · 20 s work / 10 s rest","level":"beginner","exerciseIds":["ex-push-up"],"music":{"bpm":140,"style":"s","theme":"t","energy":3},"interval":{"work":20,"rest":10,"rounds":3}}"#;
+    store
+        .with(|c| Ok(diesel::sql_query(format!("UPDATE sessions SET program = '{old}' WHERE id = 's1'")).execute(c)?))
+        .expect("old shape");
+    let snap = store.load().expect("load old");
+    assert!(snap.problems.is_empty(), "{:?}", snap.problems);
+    let kept = snap.sessions.iter().find(|x| x.id == "s1").expect("s1");
+    assert_eq!(kept.program, Some(Template { name: "Old Circuit".into(), ..template("tpl-varg-18") }));
+    let stored: Option<String> = store.with(|c| Ok(sessions::table.find("s1").select(sessions::program).first(c)?)).expect("row");
+    assert!(stored.unwrap_or_default().contains(r#""plan":{"kind":"interval""#));
 }
 
 /// Strict like the app: an unknown field in a plan, a string for a number,

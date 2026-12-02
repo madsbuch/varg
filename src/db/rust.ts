@@ -31,6 +31,7 @@ export function sessionWire(s: Session) {
     date: s.date,
     finishedAt: s.finishedAt,
     templateId: s.templateId,
+    program: s.program,
     note: s.note,
     heartRate: s.heartRate
       ? {

@@ -941,6 +941,38 @@
       "date": "2026-11-17T08:00:00.000Z",
       "finishedAt": "2026-11-17T08:18:00.000Z",
       "templateId": "tpl-varg-18",
+      "program": {
+        "id": "tpl-varg-18",
+        "name": "Varg 18",
+        "branch": "Varg",
+        "description": "Twelve stations, strength alternating with cardio, no station repeats back to back. Cardio alternates run on the spot and air boxing.",
+        "level": "intermediate",
+        "plan": {
+          "kind": "interval",
+          "stations": [
+            "ex-sit-up",
+            "ex-run-in-place",
+            "ex-push-up",
+            "ex-air-boxing",
+            "ex-back-lift",
+            "ex-run-in-place",
+            "ex-air-squat",
+            "ex-air-boxing",
+            "ex-bench-dip",
+            "ex-run-in-place",
+            "ex-burpee",
+            "ex-air-boxing"
+          ],
+          "work": 20,
+          "rest": 10,
+          "rounds": 3
+        },
+        "music": {
+          "bpm": 160,
+          "style": "hard electronic, punchy drums, dark synth bass, no vocals",
+          "theme": "Eighteen minutes of short brutal intervals, wolf-pack pace, never a full breath"
+        }
+      },
       "heartRate": {
         "avg": 142,
         "max": 171,

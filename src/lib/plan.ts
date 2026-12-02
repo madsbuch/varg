@@ -3,7 +3,7 @@
  * exercises it uses and, for the guided kinds, the scheme the card shows.
  * Storing them too was how a scheme could say "12 stations" over eleven.
  */
-import type { Plan, PlanKind, Template } from "../types";
+import type { Plan, PlanKind, Session, Template } from "../types";
 
 /** The indoor bike: the one exercise every ride runs (EX.spinBike). */
 export const SPIN_BIKE = "ex-spin-bike";
@@ -116,3 +116,27 @@ export const emomOf = (t: Pick<Template, "plan">): Extract<Plan, { kind: "emom" 
 export const flowOf = (t: Pick<Template, "plan">): Extract<Plan, { kind: "flow" }> | undefined => (t.plan.kind === "flow" ? t.plan : undefined);
 export const forTimeOf = (t: Pick<Template, "plan">): Extract<Plan, { kind: "forTime" }> | undefined => (t.plan.kind === "forTime" ? t.plan : undefined);
 export const rideOf = (t: Pick<Template, "plan">): Extract<Plan, { kind: "ride" }> | undefined => (t.plan.kind === "ride" ? t.plan : undefined);
+
+/** The same value, whatever order its keys were written in. */
+function canonical(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(canonical);
+  if (typeof v === "object" && v !== null) {
+    return Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, x]) => [k, canonical(x)]));
+  }
+  return v;
+}
+
+/** Two plans prescribe the same work. */
+export function samePlan(a: Plan, b: Plan): boolean {
+  return JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
+}
+
+/**
+ * Whether `session` ran `plan`, as far as it can tell: a session that kept
+ * its program (Session.program) ran exactly that; an older one is taken at
+ * its word, and the caller's own checks (a stage count) still apply. A
+ * program changed since is a different workout, never a time to beat.
+ */
+export function ranPlan(session: Session, plan: Plan | undefined): boolean {
+  return plan === undefined || session.program === undefined || samePlan(session.program.plan, plan);
+}

@@ -237,7 +237,7 @@ function StartScreen({ openId }: { openId: string | null }) {
         );
         return;
       }
-      const cfg = { title: tpl.name, templateId: tpl.id, stages, exercises };
+      const cfg = { title: tpl.name, templateId: tpl.id, program: tpl, stages, exercises };
       setSelectedTemplate(null);
       withStrapStep(tpl.name, (hr) => { setWithHr(hr); setRunningForTime(cfg); });
       return;
@@ -258,6 +258,7 @@ function StartScreen({ openId }: { openId: string | null }) {
       setPendingRide({
         title: tpl.name,
         templateId: tpl.id,
+        program: tpl,
         segments: plan.free === true ? [FREE_RIDE] : plan.segments,
         race: plan.race === true,
         free: plan.free === true,
@@ -278,6 +279,7 @@ function StartScreen({ openId }: { openId: string | null }) {
     update((d) => {
       const s = newSession(tpl.name);
       s.templateId = tpl.id;
+      s.program = tpl;
       s.note = schemeOf(plan);
       s.entries = templateExerciseIds(tpl).map((id) => newEntry(id, 1));
       return upsertSession(d, s);

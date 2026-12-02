@@ -3,7 +3,8 @@
  * finished ride logs. Pure — the ride player feeds it the clock and the
  * bike's meter.
  */
-import type { Intensity, RideSegment, Session } from "../types";
+import type { Intensity, Plan, RideSegment, Session, Template } from "../types";
+import { ranPlan } from "./plan";
 import { hrZoneRange } from "./hr";
 import type { HrZones } from "./hr";
 import { newSession, uid } from "./store";
@@ -122,6 +123,8 @@ export function rideLeft(
 export interface RideConfig {
   title: string;
   templateId: string;
+  /** The program as started: the session keeps it, whatever happens to the program later. */
+  program?: Template;
   segments: RideSegment[];
   race: boolean;
   /** Connected in the pre-ride step; false when the rider chose to ride without it. */
@@ -175,6 +178,7 @@ export function recordedRide(
   session.date = startedAt;
   session.finishedAt = new Date().toISOString();
   session.templateId = cfg.templateId;
+  if (cfg.program) session.program = cfg.program;
   const ridden = results.filter((r) => !r.skipped || r.seconds >= 1);
   session.entries = ridden.length
     ? [{ id: uid("entry"), exerciseId, sets: ridden.map((r) => ({ id: uid("set"), done: false, seconds: Math.round(r.seconds) })) }]
@@ -212,10 +216,10 @@ export function rideTime(s: Session, segments: number): number | undefined {
   return sets.reduce((a, x) => a + (x.seconds ?? 0), 0);
 }
 
-export function bestRide(sessions: Session[], templateId: string, segments: number, excludeStartedAt?: string): number | undefined {
+export function bestRide(sessions: Session[], templateId: string, segments: number, excludeStartedAt?: string, plan?: Plan): number | undefined {
   let best: number | undefined;
   for (const s of sessions) {
-    if (s.templateId !== templateId || s.date === excludeStartedAt) continue;
+    if (s.templateId !== templateId || s.date === excludeStartedAt || !ranPlan(s, plan)) continue;
     const t = rideTime(s, segments);
     if (t != null && (best == null || t < best)) best = t;
   }

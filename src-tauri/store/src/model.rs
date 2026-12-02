@@ -211,6 +211,10 @@ pub struct Session {
     pub finished_at: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub template_id: Option<String>,
+    /// The program exactly as it was started: what was done stays what was
+    /// done when the program is changed or deleted later.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub program: Option<Template>,
     pub entries: Vec<SessionEntry>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,

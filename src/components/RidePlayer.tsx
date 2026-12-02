@@ -456,7 +456,7 @@ export default function RidePlayer({ config, onClose }: { config: RideConfig; on
     setDiscarded(false);
   };
   const previousBest = useMemo(
-    () => (done && config.race ? bestRide(data.sessions, config.templateId, config.segments.length, startedAt) : undefined),
+    () => (done && config.race ? bestRide(data.sessions, config.templateId, config.segments.length, startedAt, config.program?.plan) : undefined),
     [done, config, data.sessions, startedAt],
   );
 

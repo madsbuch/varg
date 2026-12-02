@@ -47,6 +47,7 @@ diesel::table! {
         template_id -> Nullable<Text>,
         note -> Nullable<Text>,
         heart_rate -> Nullable<Text>,
+        program -> Nullable<Text>,
     }
 }
 

@@ -86,6 +86,7 @@ const session: Session = {
   date: "2026-11-17T08:00:00.000Z",
   finishedAt: "2026-11-17T08:18:00.000Z",
   templateId: "tpl-varg-18",
+  program: must(firstPrograms().find((t) => t.id === "tpl-varg-18")),
   heartRate: { avg: 142, max: 171, every: 5, trace: [120, 150], recovery: { start: 168, after60: 131 } },
   entries: [{ id: "e1", exerciseId: "ex-push-up", sets: [{ id: "w1", reps: 20, done: true }, { id: "w2", weight: 60, reps: 5, rpe: 8, done: false }] }],
 };

@@ -35,6 +35,8 @@ export interface WodConfig {
   rounds: number;
   title?: string; // template name; falls back to "WOD work/rest"
   trackKey?: string; // battle-track cache key — plays during the WOD if cached
+  /** The program as started: the session keeps it, whatever happens to the program later. */
+  program?: Template;
 }
 
 /** An EMOM station with its exercise resolved: one count per round. */
@@ -204,7 +206,7 @@ export function configForTemplate(tpl: Template, exById: Map<string, Exercise>):
         sequence,
         transition: plan.transition,
         work: 0, rest: 0, rounds: 1,
-        title: tpl.name, trackKey: tpl.id, voice: "yoga",
+        title: tpl.name, trackKey: tpl.id, program: tpl, voice: "yoga",
       };
     }
     case "emom": {
@@ -227,7 +229,7 @@ export function configForTemplate(tpl: Template, exById: Map<string, Exercise>):
         exercises: stations.map((s) => s.exercise),
         emom: { minute: plan.minute, stations, warmup },
         work: plan.minute, rest: 0, rounds: plan.rounds,
-        title: tpl.name, trackKey: tpl.id, voice: "workout",
+        title: tpl.name, trackKey: tpl.id, program: tpl, voice: "workout",
       };
     }
     case "interval": {
@@ -236,7 +238,7 @@ export function configForTemplate(tpl: Template, exById: Map<string, Exercise>):
         return ex ? [ex] : [];
       });
       if (exercises.length !== plan.stations.length) return missing(exercises.length, plan.stations.length, "stations");
-      return { exercises, work: plan.work, rest: plan.rest, rounds: plan.rounds, title: tpl.name, trackKey: tpl.id, voice: "workout" };
+      return { exercises, work: plan.work, rest: plan.rest, rounds: plan.rounds, title: tpl.name, trackKey: tpl.id, program: tpl, voice: "workout" };
     }
     case "forTime":
     case "ride":
@@ -371,6 +373,7 @@ export function recordedSession(
   session.date = startedAt;
   session.finishedAt = new Date().toISOString();
   if (config.trackKey) session.templateId = config.trackKey;
+  if (config.program) session.program = config.program;
   session.entries = recordedEntries(steps, progress);
   const stations = session.entries.reduce((n, entry) => n + entry.sets.length, 0);
   const emom = config.emom;

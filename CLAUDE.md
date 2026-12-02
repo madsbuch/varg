@@ -237,6 +237,14 @@ and reconcile what changed.
   program it writes (problems go back to the model to fix, never to the
   owner); the Hunt runs it again before any program starts. Add a new rule
   there, not in check:content.
+- **A session keeps its program.** Every session a program starts stores
+  that program as it was started (`Session.program`, the `sessions.program`
+  column, converted like programs when the template shape changes), so a
+  program Mímir changes or deletes later never rewrites what was done. The
+  session sheet reads it, best times compare only runs of the same plan
+  (`ranPlan`), and `get_history` gives Mímir the scheme as run and whether the
+  program has changed since. Sessions logged before it have none and fall
+  back to the current program.
 - **Every program is Mímir's to edit.** `save_program` with `replaces`
   changes any program, the former built-ins included; the id stays, so the
   history stays with it, and the program's branch and music profile are kept

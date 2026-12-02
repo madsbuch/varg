@@ -58,9 +58,11 @@ export function SessionDetails({ session, onClose }: { session: Session; onClose
   );
 
   const exById = useMemo(() => new Map(data.exercises.map((e) => [e.id, e])), [data.exercises]);
+  // The program as this session ran it; the current one only for sessions
+  // logged before sessions kept their program.
   const template = useMemo(
-    () => templateById(session.templateId),
-    [session.templateId],
+    () => session.program ?? templateById(session.templateId),
+    [session.program, session.templateId],
   );
   const prs = useMemo(
     () => data.prs.filter((p) => p.sessionId === session.id),

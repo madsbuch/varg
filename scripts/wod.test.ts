@@ -314,6 +314,9 @@ describe("Full Body EMOM - 20 Minutes", () => {
     advanceProgress(progress, steps, lead + 1200);
     const session = recordedSession(cfg, steps, progress, start, false);
     expect(progress.duration).toBe(1200);
+    // The program as started stays with the session, whatever happens to it later.
+    expect(session.program?.id).toBe(session.templateId);
+    expect(session.program?.plan.kind).toBe("emom");
     const by = new Map(session.entries.map((e) => [must(exById.get(e.exerciseId)).name, e.sets.map((x) => [x.seconds, x.reps ?? null])]));
     expect(by.get("Run on the Spot")).toEqual([[40, null]]);
     // A finished minute logs its prescribed reps; a timed one its seconds of work.

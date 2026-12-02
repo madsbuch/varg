@@ -61,7 +61,7 @@ import {
   TemplateGearSchema,
   TemplateSchema,
 } from "./schema";
-import { schemeOf, templateExerciseIds } from "./plan";
+import { samePlan, schemeOf, templateExerciseIds } from "./plan";
 
 /* ------------------------------ The spec's values -------------------------- */
 // Constants that follow the spec's named values (.spec/index.json, the
@@ -320,7 +320,7 @@ You do two things.
    - When the program is your own idea, call propose_program: the owner sees a card with Save and decides. Never save what the owner did not ask for.
    After either, do not restate the program; one line on any choice you made is enough.
 
-2. RECOMMEND. When asked what to do (today, this week), look at the facts first: get_history, get_records, get_readiness, get_form, list_workouts. Weigh recent load, what has been neglected, sleep/HRV/Body Battery, and progress. Recommend with recommend_workout (a card that opens the workout). Prefer the library's workouts; propose a new program only when nothing fits. Name the numbers from the history that drove the choice.
+2. RECOMMEND. When asked what to do (today, this week), look at the facts first: get_history, get_records, get_readiness, get_form, list_workouts. Weigh recent load, what has been neglected, sleep/HRV/Body Battery, and progress. Recommend with recommend_workout (a card that opens the workout). Prefer the library's workouts; propose a new program only when nothing fits. Name the numbers from the history that drove the choice. A session in get_history keeps the program as it ran it (ran); programChangedSince or programDeleted means the program is different now, so compare like with like.
 
 You change the app only through save_program, create_exercise, schedule, unschedule, write_thesis, remember, forget and open; never by any other means. open shows the owner a screen or a workout, when they ask to see it.
 
@@ -655,6 +655,17 @@ function getHistory(data: AppData, args: z.infer<typeof HistoryArgs>): string {
   const matches = matchSessions(finished, garmin.activities);
   const matched = new Set([...matches.values()].map((a) => a.id));
   const details = new Map(garmin.details.map((d) => [d.id, d]));
+  const current = new Map(templatesWith(data.programs).map((t) => [t.id, t]));
+  // What the session ran, when it kept its program, and whether the program
+  // has changed since: the history is what was done, not what the program says now.
+  const asRun = (s: (typeof finished)[number]) => {
+    if (!s.program) return {};
+    const now = current.get(s.program.id);
+    return {
+      ran: schemeOf(s.program.plan),
+      ...(now === undefined ? { programDeleted: true } : !samePlan(now.plan, s.program.plan) ? { programChangedSince: true } : {}),
+    };
+  };
   const sessions = finished.map((s) => {
     const start = new Date(s.date).getTime();
     const minutes = s.finishedAt ? Math.round((new Date(s.finishedAt).getTime() - start) / 60000) : undefined;
@@ -677,6 +688,7 @@ function getHistory(data: AppData, args: z.infer<typeof HistoryArgs>): string {
       date: s.date.slice(0, 16), name: s.name, templateId: s.templateId, minutes, hr: hr || undefined, kcal: watch?.kcal, note: s.note, entries,
       ...(watch ? watchFacts(watch, details.get(watch.id)) : {}),
       ...(rec ? { hrr60: rec.start - rec.after60 } : {}),
+      ...asRun(s),
     };
   });
   const other = garmin.activities

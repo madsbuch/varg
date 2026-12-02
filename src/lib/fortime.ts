@@ -7,7 +7,8 @@
  * copy of the state to drift. The workout clock itself is wall-clock
  * anchored in the player, exactly like the interval player.
  */
-import type { Exercise, ForTimeStage, Session, SessionEntry } from "../types";
+import type { Exercise, ForTimeStage, Session, Plan, SessionEntry, Template } from "../types";
+import { ranPlan } from "./plan";
 import { newSession, uid } from "./store";
 import { formatSeconds } from "./units";
 
@@ -21,6 +22,8 @@ const STOPPED = "For time · stopped early";
 export interface ForTimeConfig {
   title: string;
   templateId: string;
+  /** The program as started: the session keeps it, whatever happens to the program later. */
+  program?: Template;
   stages: ForTimeStage[];
   /** One per stage, resolved before the player opens. */
   exercises: Exercise[];
@@ -49,6 +52,7 @@ export function recordedForTimeSession(
   session.date = startedAt;
   session.finishedAt = new Date().toISOString();
   session.templateId = cfg.templateId;
+  if (cfg.program) session.program = cfg.program;
 
   const entries = new Map<string, SessionEntry>();
   splitsFrom(marks).forEach((seconds, i) => {
@@ -114,10 +118,12 @@ export function bestForTime(
   templateId: string,
   stageCount: number,
   excludeStartedAt?: string,
+  /** The plan being run: a session that kept another (the program changed since) does not count. */
+  plan?: Plan,
 ): number | undefined {
   let best: number | undefined;
   for (const s of sessions) {
-    if (s.templateId !== templateId || s.date === excludeStartedAt) continue;
+    if (s.templateId !== templateId || s.date === excludeStartedAt || !ranPlan(s, plan)) continue;
     const t = finishedTime(s, stageCount);
     if (t != null && (best == null || t < best)) best = t;
   }

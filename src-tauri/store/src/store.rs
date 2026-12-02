@@ -91,6 +91,7 @@ struct SessionRow {
     template_id: Option<String>,
     note: Option<String>,
     heart_rate: Option<String>,
+    program: Option<String>,
 }
 
 #[derive(Queryable, Selectable, Insertable, AsChangeset)]
@@ -401,6 +402,27 @@ impl Store {
                         }
                     },
                 };
+                // The program as it was started; one kept in an older
+                // template shape is converted and written back, as programs are.
+                let program = match s.program.as_deref() {
+                    None => None,
+                    Some(text) => {
+                        let what = format!("session {} program", s.id);
+                        match json_value(text, &what).and_then(|v| read_template(v).map_err(|e| format!("{what}: {e}"))) {
+                            Ok((template, converted)) => {
+                                if converted {
+                                    let text = serde_json::to_string(&template)?;
+                                    diesel::update(sessions::table.find(&s.id)).set(sessions::program.eq(text)).execute(c)?;
+                                }
+                                Some(template)
+                            }
+                            Err(p) => {
+                                snap.problems.push(p);
+                                None
+                            }
+                        }
+                    }
+                };
                 let entries = entries_by_session
                     .remove(&s.id)
                     .unwrap_or_default()
@@ -431,6 +453,7 @@ impl Store {
                     date: s.date,
                     finished_at: s.finished_at,
                     template_id: s.template_id,
+                    program,
                     note: s.note,
                     heart_rate,
                     entries,
@@ -548,6 +571,10 @@ impl Store {
             Some(hr) => Some(serde_json::to_string(hr)?),
             None => None,
         };
+        let program = match &s.program {
+            Some(t) => Some(serde_json::to_string(t)?),
+            None => None,
+        };
         let row = SessionRow {
             id: s.id.clone(),
             name: s.name.clone(),
@@ -556,6 +583,7 @@ impl Store {
             template_id: s.template_id.clone(),
             note: s.note.clone(),
             heart_rate,
+            program,
         };
         let entries: Vec<EntryRow> = s
             .entries

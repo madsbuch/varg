@@ -78,3 +78,25 @@ describe("for-time recording", () => {
     expect(recomputePRs([s], exercises, [])).toEqual([]);
   });
 });
+
+describe("a session keeps its program as run", () => {
+  const withProgram: ForTimeConfig = { ...config, program: murph };
+
+  test("the program as started is stored on the session, verbatim", () => {
+    const s = recordedForTimeSession(withProgram, marks, start);
+    expect(s.program).toEqual(murph);
+  });
+
+  test("a time set on a program since changed is not the one to beat", () => {
+    const run = must(murph.plan.kind === "forTime" ? murph.plan : undefined);
+    const halved = { ...run, stages: run.stages.map((st) => (st.reps !== undefined ? { ...st, reps: st.reps / 2 } : st)) };
+    const before = { ...recordedForTimeSession(withProgram, marks.map((m) => m / 2), "2026-10-01T08:00:00.000Z"), program: { ...murph, plan: halved } };
+    const same = recordedForTimeSession(withProgram, marks, "2026-10-08T08:00:00.000Z");
+    const untracked = { ...recordedForTimeSession(config, marks.map((m) => m + 60), "2026-09-01T08:00:00.000Z") };
+    // Without the plan: every run counts, as before sessions kept their program.
+    expect(bestForTime([before, same], murph.id, stages.length)).toBe(1500);
+    // With it: the halved Murph is another workout; an old session that kept nothing still counts.
+    expect(bestForTime([before, same], murph.id, stages.length, undefined, murph.plan)).toBe(3000);
+    expect(bestForTime([before, untracked], murph.id, stages.length, undefined, murph.plan)).toBe(3060);
+  });
+});

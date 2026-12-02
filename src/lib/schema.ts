@@ -143,18 +143,6 @@ export const HeartRateSchema = z.strictObject({
   recovery: z.strictObject({ start: z.number(), after60: z.number() }).optional(),
 });
 
-export const SessionSchema = z.strictObject({
-  id,
-  name: text,
-  /** ISO timestamp of the start. */
-  date: id,
-  finishedAt: text.optional(),
-  templateId: text.optional(),
-  entries: z.array(SessionEntrySchema),
-  note: text.optional(),
-  heartRate: HeartRateSchema.optional(),
-});
-
 /** A personal record. Auto-detected from sessions or entered by hand. */
 export const PersonalRecordSchema = z.strictObject({
   id,
@@ -311,6 +299,27 @@ export const TemplateSchema = z.strictObject({
   plan: PlanSchema,
   music: MusicProfileSchema,
   gear: TemplateGearSchema.optional(),
+});
+
+/* -------------------------------- Sessions -------------------------------- */
+
+export const SessionSchema = z.strictObject({
+  id,
+  name: text,
+  /** ISO timestamp of the start. */
+  date: id,
+  finishedAt: text.optional(),
+  templateId: text.optional(),
+  /**
+   * The program exactly as it was started, kept with the session: Mímir may
+   * change or delete the program later, and what was done stays what was
+   * done. Missing on sessions logged before it was kept, and on ones no
+   * program started.
+   */
+  program: TemplateSchema.optional(),
+  entries: z.array(SessionEntrySchema),
+  note: text.optional(),
+  heartRate: HeartRateSchema.optional(),
 });
 
 /* --------------------------------- Mímir ---------------------------------- */
