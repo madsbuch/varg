@@ -242,7 +242,8 @@ and reconcile what changed.
   history stays with it, and the program's branch and music profile are kept
   where the model gives none. `get_program` reads one in full first.
 - **Exercises Mímir creates.** `create_exercise` makes an exercise the
-  catalogue lacks: name, category, metric, muscles, cues, gear and an
+  catalogue lacks, without asking first whenever a program the owner asked
+  for needs it (the request covers it; the catalogue is not a limit): name, category, metric, muscles, cues, gear and an
   animation (`Exercise.guide`: key poses on the shared skeleton, the
   `MotionSchema`). The animation must pass `motionProblems`: the rules the
   built-ins' animation tests hold (reach, stage, ground, seamless loop, no

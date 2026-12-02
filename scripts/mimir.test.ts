@@ -123,4 +123,11 @@ describe("create_exercise's manual", () => {
     expect(prompt).toContain(`category is exactly one of: ${CategorySchema.options.join(" | ")}`);
     expect(prompt).toContain(`metric is exactly one of: ${MetricSchema.options.join(" | ")}`);
   });
+
+  // A program the owner asked for covers the movements it needs: Mímir creates them without a round of asking.
+  test("creating a missing exercise needs no permission of its own", () => {
+    const prompt = systemPrompt(freshData(null), "test/m");
+    expect(prompt).toContain("create it yourself with create_exercise, without asking first");
+    expect(prompt).not.toMatch(/create_exercise, after the owner asked/);
+  });
 });
