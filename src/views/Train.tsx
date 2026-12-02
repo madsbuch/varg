@@ -44,7 +44,9 @@ import type { LengthId } from "../lib/catalog";
 import { loadFavorites, saveFavorites } from "../lib/favorites";
 import { unlockAudio } from "../lib/beep";
 import { ConfirmSheet, Sheet } from "../components/ui";
+import { ExerciseSheet } from "../components/ExerciseSheet";
 import {
+  IconBook,
   IconCheck,
   IconClock,
   IconFlag,
@@ -730,6 +732,8 @@ function EntryCard({
   const cols = columnsFor(exercise.metric);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [confirmRemoveSet, setConfirmRemoveSet] = useState<string | null>(null);
+  // How to do it, mid-session: the same sheet as the Lore's exercise library.
+  const [guide, setGuide] = useState(false);
   const logged = entry.sets.filter(setHasData).length;
 
   const setField = (setId: string, field: Partial<WorkoutSet>) =>
@@ -760,25 +764,31 @@ function EntryCard({
   return (
     <div className="card session-entry">
       <div className="row">
-        <div>
+        <button className="entry-title" onClick={() => { setGuide(true); }} aria-label={`How to: ${exercise.name}`}>
           <h3 style={{ fontSize: 17 }}>{exercise.name}</h3>
           <div className="faint" style={{ fontSize: 12 }}>
             {exercise.category}
           </div>
-        </div>
-        {/* One tap to prune a station you're skipping; confirm once it
-            holds logged work — deleting an entry drops its sets for good. */}
-        <button
-          className="check"
-          onClick={() => {
-            if (logged > 0) setConfirmRemove(true);
-            else onRemove();
-          }}
-          aria-label="Remove"
-        >
-          <IconTrash />
         </button>
+        <div className="row" style={{ gap: 8, flexShrink: 0 }}>
+          <button className="check" onClick={() => { setGuide(true); }} aria-label="How to">
+            <IconBook />
+          </button>
+          {/* One tap to prune a station you're skipping; confirm once it
+              holds logged work — deleting an entry drops its sets for good. */}
+          <button
+            className="check"
+            onClick={() => {
+              if (logged > 0) setConfirmRemove(true);
+              else onRemove();
+            }}
+            aria-label="Remove"
+          >
+            <IconTrash />
+          </button>
+        </div>
       </div>
+      {guide && <ExerciseSheet exercise={exercise} onClose={() => { setGuide(false); }} />}
 
       <div className="sets">
         <div
