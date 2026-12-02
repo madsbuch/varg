@@ -6,7 +6,9 @@
 import { describe, expect, test } from "bun:test";
 import { EX, seedExercises } from "../src/lib/seed";
 import { firstPrograms } from "../src/db/first-programs";
-import { readProgram } from "../src/lib/mimir";
+import { readProgram, systemPrompt } from "../src/lib/mimir";
+import { freshData } from "../src/lib/store";
+import { CategorySchema, GearIdSchema, MetricSchema, SideSchema } from "../src/lib/schema";
 import { templateProblems } from "../src/lib/template-check";
 import { templateLength } from "../src/lib/catalog";
 import { schemeOf, templateExerciseIds } from "../src/lib/plan";
@@ -108,5 +110,17 @@ describe("the shared rules still bite the built-ins", () => {
     const t = must(firstPrograms().find((x) => x.plan.kind === "interval"));
     if (t.plan.kind !== "interval") throw new Error("not an interval");
     expect(templateProblems({ ...t, plan: { ...t.plan, note: "400 m run" } }, seedExercises()).join()).toContain("prescribes a distance");
+  });
+});
+
+describe("create_exercise's manual", () => {
+  // Mímir once had to guess category ("pull", "upper_body") until the schema let one through.
+  test("the prompt names every value an exercise's enum fields accept", () => {
+    const prompt = systemPrompt(freshData(null), "test/m");
+    for (const v of [...CategorySchema.options, ...MetricSchema.options, ...GearIdSchema.options, ...SideSchema.options]) {
+      expect(prompt).toContain(v);
+    }
+    expect(prompt).toContain(`category is exactly one of: ${CategorySchema.options.join(" | ")}`);
+    expect(prompt).toContain(`metric is exactly one of: ${MetricSchema.options.join(" | ")}`);
   });
 });
