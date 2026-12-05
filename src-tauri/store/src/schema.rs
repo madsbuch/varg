@@ -144,6 +144,17 @@ diesel::table! {
 }
 
 diesel::table! {
+    weekly_goals (id) {
+        id -> Text,
+        week_from -> Text,
+        written_at -> Text,
+        text -> Text,
+        targets -> Text,
+        reason -> Nullable<Text>,
+    }
+}
+
+diesel::table! {
     documents (id) {
         id -> Text,
         created_at -> Text,
@@ -189,6 +200,7 @@ diesel::allow_tables_to_appear_in_same_query!(
     mimir_memories,
     calendar,
     thesis_versions,
+    weekly_goals,
     documents,
     blobs,
 );

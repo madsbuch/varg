@@ -21,6 +21,7 @@ import {
 import { loadMimirSettings, missingSetting } from "../lib/openrouter";
 import { openSettings, requestLore } from "../lib/nav";
 import { thesisVersions } from "../lib/thesis";
+import { goalVersions, measureLabel } from "../lib/goals";
 import { useIncremental } from "../components/Incremental";
 import { holdAnswer } from "../lib/answer-service";
 import { templatesWith } from "../lib/programs";
@@ -245,6 +246,7 @@ export default function Mimir({ goto, openWorkout }: { goto: (t: Tab, view?: Sag
                 onSave={(t) => { update((d) => saveCard(d, row.id, t, new Date().toISOString())); }}
                 onOpen={openWorkout}
                 onOpenThesis={(id) => { requestLore({ page: "thesis-version", id }); goto("history", "lore"); }}
+                onOpenDen={() => { goto("home"); }}
               />
             ))}
             {busyHere && (
@@ -321,12 +323,13 @@ export default function Mimir({ goto, openWorkout }: { goto: (t: Tab, view?: Sag
   );
 }
 
-function Item({ item, find, onSave, onOpen, onOpenThesis }: {
+function Item({ item, find, onSave, onOpen, onOpenThesis, onOpenDen }: {
   item: ChatItem;
   find: (id: string) => Template | undefined;
   onSave: (t: Template) => void;
   onOpen: (id: string) => void;
   onOpenThesis: (versionId: string) => void;
+  onOpenDen: () => void;
 }) {
   switch (item.kind) {
     case "user":
@@ -356,6 +359,9 @@ function Item({ item, find, onSave, onOpen, onOpenThesis }: {
     // Spec: THS-3
     case "thesis":
       return <ThesisCard versionId={item.versionId} onOpen={onOpenThesis} />;
+    // Spec: GOL-4
+    case "goal":
+      return <GoalCard goalId={item.goalId} onOpen={onOpenDen} />;
     // Spec: MIM-11
     case "memory":
       return <div className="mimir-query">{item.forgot ? "Forgot · " : "Remembered · "}{item.text}</div>;
@@ -387,6 +393,31 @@ function ThesisCard({ versionId, onOpen }: { versionId: string; onOpen: (id: str
       <div className="mimir-thesis-title">{v.title}</div>
       {v.reason !== undefined && <div className="muted" style={{ fontSize: 13 }}>{v.reason}</div>}
       <button className="btn sm" style={{ marginTop: 10 }} onClick={() => { onOpen(v.id); }}>Read</button>
+    </div>
+  );
+}
+
+/** A weekly goal Mímir set: its counters, from when, and the way to the Den's count. */
+function GoalCard({ goalId, onOpen }: { goalId: string; onOpen: () => void }) {
+  const { data } = useApp();
+  const all = goalVersions(data);
+  const g = all.find((x) => x.id === goalId);
+  if (!g) return <div className="mimir-query">Weekly goal gone</div>;
+  const replaced = all.some((x) => x.n > g.n && x.from <= g.from);
+  return (
+    <div className="card mimir-card mimir-plan">
+      <div className="mimir-plan-head">Weekly goal · v{g.n} · from {dayLabel(g.from)}{replaced ? " · since replaced" : ""}</div>
+      {g.targets.length === 0 && <div className="muted" style={{ fontSize: 13 }}>No weekly goal</div>}
+      {g.targets.map((t) => (
+        <div key={t.label} className="mimir-plan-row">
+          <span className="mimir-plan-day">{t.label}</span>
+          <span className="mimir-plan-what">
+            {t.goal}{t.measure.kind === "zoneMinutes" ? " min" : ""}{t.cap !== undefined ? ` · max ${t.cap}` : ""}
+            <span className="muted"> · {measureLabel(t.measure)}</span>
+          </span>
+        </div>
+      ))}
+      {g.targets.length > 0 && <button className="btn sm" style={{ marginTop: 10 }} onClick={onOpen}>This week</button>}
     </div>
   );
 }

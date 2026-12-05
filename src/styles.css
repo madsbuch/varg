@@ -2356,6 +2356,45 @@ textarea {
   border-radius: var(--radius);
   background: var(--panel);
 }
+.den-week {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+.den-week-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 4px; }
+.den-week-title { font-weight: 700; font-size: 14px; }
+.den-week-left { font-size: 12px; color: var(--muted); }
+.den-week-row {
+  display: grid;
+  grid-template-columns: minmax(0, 7.5em) 1fr auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+}
+.den-week-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.den-week-bar { height: 6px; border-radius: 3px; background: var(--panel-2); overflow: hidden; }
+.den-week-bar i { display: block; height: 100%; background: var(--accent); }
+.den-week-row.met .den-week-bar i { background: var(--gold); }
+.den-week-row.over .den-week-bar i { background: var(--danger); }
+.den-week-count { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.den-week-count svg { width: 14px; height: 14px; color: var(--gold); }
+.den-week-row.met .den-week-count { color: var(--text); }
+.den-week-row.over .den-week-count { color: var(--danger); }
+.den-week-warn { margin-top: 4px; font-size: 12px; color: var(--danger); text-align: left; }
+.den-week-counted { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.den-week-why { margin-top: 14px; font-size: 13px; color: var(--muted); white-space: pre-wrap; }
 .den-today-row {
   display: flex;
   align-items: center;

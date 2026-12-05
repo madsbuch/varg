@@ -591,6 +591,10 @@ pub enum ChatItem {
     Thesis {
         version_id: String,
     },
+    /// A version of the weekly goal Mímir wrote (Spec: GOL-4).
+    Goal {
+        goal_id: String,
+    },
     /// Something Mímir read with a tool, as a label (Spec: counsel.CHT-4).
     Query {
         tool: String,
@@ -644,6 +648,42 @@ pub struct ThesisVersion {
     pub edited_by: Author,
     pub title: String,
     pub body: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+
+/* ------------------------------ Weekly goals ------------------------------ */
+
+/// What a weekly counter counts (GoalMeasureSchema): a closed list.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase", deny_unknown_fields)]
+pub enum GoalMeasure {
+    Strength { min_sets: i32 },
+    Hard { zone: i32, min_minutes: i32 },
+    ZoneMinutes { from: i32, to: i32 },
+    Workouts { min_minutes: i32 },
+}
+
+/// One counter of a weekly goal (GoalTargetSchema).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct GoalTarget {
+    pub label: String,
+    pub measure: GoalMeasure,
+    pub goal: i32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cap: Option<i32>,
+}
+
+/// One version of the weekly goal (WeeklyGoalSchema), applying from a Monday.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct WeeklyGoal {
+    pub id: String,
+    pub from: String,
+    pub written_at: String,
+    pub text: String,
+    pub targets: Vec<GoalTarget>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
 }
@@ -734,6 +774,7 @@ pub struct Snapshot {
     pub mimir_memories: Vec<Memory>,
     pub calendar: Vec<CalendarEntry>,
     pub thesis: Vec<ThesisVersion>,
+    pub goals: Vec<WeeklyGoal>,
     pub documents: Vec<LibraryDocument>,
     pub mimir_items: Vec<ChatEntry<ChatItem>>,
     pub mimir_messages: Vec<ChatEntry<ChatMessage>>,

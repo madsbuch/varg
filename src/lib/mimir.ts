@@ -42,6 +42,7 @@ import { uid, upsertExercise } from "./store";
 import { addDays, dayLabel, dayOf, entriesOn, entryTemplate, isDone, withEntry, withoutEntry } from "./calendar";
 import { currentForm, formProblems, progressInput } from "./form-now";
 import { currentThesis, THESIS_LENGTH, thesisVersions, withThesis } from "./thesis";
+import { goalVersions, MAX_TARGETS, measureLabel, progressLabel, weekEnd, weekOf, weekProgress, withGoal, workoutsNow, type WeekProgress } from "./goals";
 import { libraryOrder, markers } from "./documents";
 import { progressTable } from "./progress";
 import { z } from "zod";
@@ -49,6 +50,7 @@ import {
   CategorySchema,
   DaySchema,
   GearIdSchema,
+  GoalTargetSchema,
   GuideSchema,
   MetricSchema,
   MotionSchema,
@@ -323,7 +325,7 @@ You do two things.
 
 2. RECOMMEND. When asked what to do (today, this week), look at the facts first: get_history, get_records, get_readiness, get_form, list_workouts. Weigh recent load, what has been neglected, sleep/HRV/Body Battery, and progress. Recommend with recommend_workout (a card that opens the workout). Prefer the library's workouts; propose a new program only when nothing fits. Name the numbers from the history that drove the choice. A session in get_history keeps the program as it ran it (ran); programChangedSince or programDeleted means the program is different now, so compare like with like.
 
-You change the app only through save_program, create_exercise, schedule, unschedule, write_thesis, remember, forget and open; never by any other means. open shows the owner a screen or a workout, when they ask to see it.
+You change the app only through save_program, create_exercise, schedule, unschedule, write_thesis, set_weekly_goal, remember, forget and open; never by any other means. open shows the owner a screen or a workout, when they ask to see it.
 
 NEW EXERCISES. The catalogue is not a limit. Whenever a program the owner asked for, or a change to one, needs a movement the catalogue does not have (a SkiErg, a band pull-apart), create it yourself with create_exercise, without asking first: the request covers it. Only for a program of your own idea, say which exercise it would add and let the owner decide. An exercise is {name (short, title case), category, metric, muscles (1-6 names), cues (1-4 short labels), gear (ids, [] for bodyweight), side? (a one-sided held pose only: the side the animation draws), motion (the animation, below)}. category is exactly one of: ${CategorySchema.options.join(" | ")}. metric is exactly one of: ${MetricSchema.options.join(" | ")} (weight_reps: load × reps; reps: bodyweight reps; time: held or timed work; distance_time: a distance and its time). gear ids: ${GearIdSchema.options.join(", ")}. side: ${SideSchema.options.join(" | ")}. Use the new id in programs in a later step, after create_exercise answered. Never use a near miss (Air Boxing for a SkiErg); create the right one. To fix one you created, pass its id as replaces (same metric). The app's own exercises cannot be changed.
 THE ANIMATION. A stage of 100 × 100, x to the right, y down; the ground line is y=90 and feet and hands that touch the ground stand at y=88. The figure faces right. One skeleton: torso 23 (from the hip up, tilted by lean in degrees: 0 upright, 90 lying face down to the right, negative leaning back), arms 12+12 from the shoulder, legs 17+17 from the hip. You give key poses; the app eases between them and solves elbows and knees. Each key: {at (0..1 of the loop), hip [x,y], lean, feet [[far],[near]], hands [[far],[near]], headLean?, spine?, legProjection?}. The far limbs are drawn lighter behind. knees and elbows ([far, near], each 1 or -1) say which way each joint bends for the whole loop: with a limb pointing down, -1 puts the joint forward (right); pointing up, 1 does. Rules, checked before anything is saved: the first key at 0, the last at 1 and equal to the first (a seamless loop, recovery included); every hand within 24 of the shoulder and every foot within 34 of the hip in every frame; everything within 2..98 on the stage and nothing below y=90; supporting hands and feet stay planted; no joint snaps between frames (add a key in between). dur is seconds per loop. props draw what the figure works with, the same in every frame: {"kind":"bar"} (a barbell at the near hand), {"kind":"ball"}, {"kind":"kettlebell"}, {"kind":"cable","anchor":[x,y]} (a handle line from each hand to the anchor: an erg, a pulley), {"kind":"line","from":[x,y],"to":[x,y]} (a fixed part of a machine). An air squat that passes the rules: ${JSON.stringify(EXAMPLE_MOTION)}
@@ -332,6 +334,14 @@ FORM. get_form is the owner's measured state, computed by the app from Garmin (a
 
 THE THESIS. The training thesis is the plan's principles that you and the owner follow: what the training is for, its priorities, its rules (what is trained and what is not, the order of a gym day, which days are recovery), how hard and how much, and what would change it. It is the owner's, written by you with them. Plan, program and recommend by it; when what you suggest departs from it, say so and why. When the numbers (get_form, get_progress) argue against it, say so with the numbers and propose the change; never drift from it silently. When the owner sets out how they want to train, or agrees to a principle you proposed, write it into the thesis with write_thesis: the WHOLE thesis each time (it replaces the last version, which is kept), in Markdown, tight (headings and short lines, at most ${THESIS_LENGTH} characters), with a one-line reason. Write it only when the owner asked or agreed. A version the owner edited by hand (editedBy "you") is their words: keep them as written unless they ask you to change them. Memories hold single facts about the owner; the thesis holds the principles.
 ${thesisBlock(data)}
+
+WEEKLY GOALS. Besides days on the calendar, the owner can hold the week to a weekly goal: what a week must contain, the days left free ("3 strength, 3 hard, 150 min zone 2"). A goal is text (a few lines: what the weeks are for) and at most ${MAX_TARGETS} counters, each {label (a word or two), measure, goal (a whole number: workouts, or minutes for zoneMinutes), cap? (no more than this; only where too much is the risk)}. The app counts every measure from what was done; you never count, and a program's name or kind counts for nothing. measure is exactly one of:
+- {"kind": "strength", "minSets": N}: workouts with at least N done sets of weight_reps exercises logged in Varg.
+- {"kind": "hard", "zone": Z, "minMinutes": M}: workouts with at least M minutes at or above heart-rate zone Z (1-5, the owner's Garmin zones).
+- {"kind": "zoneMinutes", "from": A, "to": B}: minutes in zones A to B summed over the week, watch activities Varg never saw (a walk, a run) included.
+- {"kind": "workouts", "minMinutes": M}: workouts of at least M minutes.
+A workout counts toward every counter it meets: a gym visit with lifting, a circuit and a zone 2 flush can count for three. A workout with no heart rate (no watch, no strap) counts toward no heart-rate counter; say so when it matters. One fixed goal per counter, never a range: when the owner says "2-3", ask, or pick one and say which. Write the goal with set_weekly_goal only when the owner asked or agreed: the whole goal each time, as a new version from this week's Monday (or a later Monday, with from), with a one-line reason; targets [] ends it. Principles go in the thesis, the week's numbers in the goal. When recommending or planning, go by what the week still lacks and the days left; get_weeks reads past weeks against the goals they had.
+${goalBlock(data, now)}
 
 DOCUMENTS. The owner's library holds blood tests, scan reports and letters, read when added: each has a date, a summary and every value as printed with its reference range and flag. Read one with get_document before you speak about it; get_progress has every numeric marker over time. Quote values with their units, dates and reference ranges. You are a trainer, not a doctor: say what a value means for training and recovery, name what is out of range, and when something warrants a doctor, say so plainly; never diagnose. The library now:
 ${documentLines(data)}
@@ -574,6 +584,44 @@ const TOOLS: ToolSpec[] = [
   {
     type: "function",
     function: {
+      name: "set_weekly_goal",
+      description: "Set the weekly goal, whole: the version every week from `from` (default this week's Monday) is held to. Only when the owner asked or agreed. Returns the problems to fix, or this week's count under it.",
+      parameters: {
+        type: "object",
+        properties: {
+          text: { type: "string", description: "A few lines: what the weeks are for." },
+          targets: {
+            type: "array",
+            description: "The counters; [] ends the goal.",
+            items: {
+              type: "object",
+              properties: {
+                label: { type: "string", description: "A word or two: \"Strength\", \"Zone 2\"." },
+                measure: { type: "object", description: "Exactly one of the measures in the instructions, by kind." },
+                goal: { type: "integer" },
+                cap: { type: "integer" },
+              },
+              required: ["label", "measure", "goal"],
+            },
+          },
+          reason: { type: "string", description: "One line: why it changed now." },
+          from: { type: "string", description: "A Monday, YYYY-MM-DD, this week or later." },
+        },
+        required: ["text", "targets", "reason"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "get_weeks",
+      description: "Past weeks against the weekly goal each was held to, newest first: every counter's count, the workouts that counted, the ones without heart rate.",
+      parameters: { type: "object", properties: { weeks: { type: "integer", description: "How many weeks back, this one included; default 8, max 52." } } },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "get_thesis_history",
       description: "Every earlier version of the thesis: when, by whom, why. With id, that version in full.",
       parameters: { type: "object", properties: { id: { type: "string" } } },
@@ -615,6 +663,8 @@ const TOOLS: ToolSpec[] = [
 
 /* Each tool's arguments, strict: the model's JSON is typed before a tool runs. */
 const NoArgs = z.strictObject({});
+const GoalArgs = z.strictObject({ text: z.string(), targets: z.array(GoalTargetSchema), reason: z.string(), from: DaySchema.optional() });
+const WeeksArgs = z.strictObject({ weeks: z.int().min(1).max(52).optional() });
 const HistoryArgs = z.strictObject({ days: z.int().min(1).max(3650).optional() });
 const FormArgs = z.strictObject({ days: z.int().min(1).max(365).optional() });
 const ProgressArgs = z.strictObject({ months: z.int().min(1).max(120).optional() });
@@ -855,6 +905,57 @@ function documentLines(data: AppData): string {
   }).join("\n");
 }
 
+/** One week as Mímir reads it: each counter's count against its goal. */
+function weekJson(p: WeekProgress): Record<string, unknown> {
+  const name = (w: WeekProgress["workouts"][number]) => `${w.day} ${w.name}`;
+  if (!p.goal) return { week: p.week, goal: null, workouts: p.workouts.length };
+  return {
+    week: p.week,
+    goalVersion: p.goal.n,
+    targets: p.targets.map((t) => ({
+      label: t.target.label,
+      counts: measureLabel(t.target.measure),
+      done: progressLabel(t),
+      ...(t.target.cap !== undefined ? { cap: t.target.cap } : {}),
+      met: t.met,
+      ...(t.over ? { overCap: true } : {}),
+      counted: t.counted.map(name),
+    })),
+    ...(p.noHeartRate.length > 0 ? { noHeartRate: p.noHeartRate.map(name) } : {}),
+  };
+}
+
+/** The weekly goal as every chat's instructions carry it: the version followed and this week's count. */
+// Spec: GOL-6
+function goalBlock(data: AppData, now: Date): string {
+  const today = dayOf(now.getTime());
+  const week = weekOf(today);
+  const garmin = garminSnapshot();
+  const p = weekProgress(data, week, workoutsNow(data, garmin.activities));
+  const later = goalVersions(data).filter((v) => v.from > week).pop();
+  const upcoming = later ? `\nFrom ${later.from} (version ${later.n}): ${later.targets.length === 0 ? "no weekly goal" : later.targets.map((t) => `${t.label} ${t.goal}`).join(", ")}.` : "";
+  if (!p.goal) return `There is no weekly goal now. When the owner wants the week's work fixed but the days free, offer to set one.${upcoming}`;
+  const end = weekEnd(week);
+  const left = Math.round((new Date(`${end}T12:00:00`).getTime() - new Date(`${today}T12:00:00`).getTime()) / 864e5) + 1;
+  const hr = p.goal.targets.some((t) => t.measure.kind === "hard" || t.measure.kind === "zoneMinutes");
+  const lines = p.targets.map((t) =>
+    `- ${t.target.label} (${measureLabel(t.target.measure)}): ${progressLabel(t)}${t.target.cap !== undefined ? ` (cap ${t.target.cap})` : ""}${t.met ? " · met" : ""}${t.over ? " · OVER CAP" : ""}`);
+  return [
+    `The weekly goal followed now (version ${p.goal.n}, from ${p.goal.from}):`,
+    p.goal.text,
+    `This week, ${dayLabel(week)} to ${dayLabel(end)}, ${left} day${left === 1 ? "" : "s"} left counting today:`,
+    ...lines,
+    ...(p.noHeartRate.length > 0 ? [`Without heart rate, counted toward no heart-rate counter: ${p.noHeartRate.map((w) => `${w.day} ${w.name}`).join(", ")}.`] : []),
+    ...(hr ? [garmin.lastSync !== undefined ? `Watch last synced ${garmin.lastSync.slice(0, 16)}${garmin.error !== undefined ? `; the last sync failed: ${garmin.error}` : ""}.` : "Garmin is not connected: heart-rate counters use the strap only."] : []),
+  ].join("\n") + upcoming;
+}
+
+function getWeeks(data: AppData, a: z.infer<typeof WeeksArgs>, today: string): string {
+  const all = workoutsNow(data, garminSnapshot().activities);
+  const week = weekOf(today);
+  return JSON.stringify(Array.from({ length: a.weeks ?? 8 }, (_, i) => weekJson(weekProgress(data, addDays(week, -7 * i), all))));
+}
+
 function getThesisHistory(data: AppData, a: z.infer<typeof ThesisHistoryArgs>): string {
   const all = thesisVersions(data);
   if (a.id !== undefined) {
@@ -1085,6 +1186,10 @@ function queryLabel(name: string, json: string): string | null {
     case "get_readiness": return "Read the watch";
     case "get_form": return "Read your form";
     case "get_thesis_history": return "Read the thesis's history";
+    case "get_weeks": {
+      const a = parseJsonAs(WeeksArgs, json);
+      return `Read the weeks · ${a.ok ? (a.value.weeks ?? 8) : 8}`;
+    }
     case "get_document": return "Read a document";
     case "get_progress": {
       const a = parseJsonAs(ProgressArgs, json);
@@ -1143,6 +1248,21 @@ function runReadOrAction(ctx: TurnContext, name: string, json: string, emit: (it
         return JSON.stringify({ ok: true, saved: true, id: version.id, version: thesisVersions(made.data).length });
       });
     case "get_progress": return with_(ProgressArgs, (a) => getProgress(data, a));
+    case "get_weeks": return with_(WeeksArgs, (a) => getWeeks(data, a, dayOf(new Date(now).getTime())));
+    // Spec: GOL-4
+    case "set_weekly_goal":
+      return with_(GoalArgs, (a) => {
+        const today = dayOf(new Date(now).getTime());
+        const thisWeek = weekOf(today);
+        const made = withGoal(data, { ...a, from: a.from ?? thisWeek }, uid("goal"), now, thisWeek);
+        if ("problems" in made) return JSON.stringify({ ok: false, saved: false, problems: made.problems });
+        if (made.unchanged) return JSON.stringify({ ok: true, saved: false, problem: "that week is already held to exactly this goal" });
+        const goal = made.goal;
+        ctx.update((d) => ({ ...d, goals: [...d.goals.filter((g) => g.id !== goal.id), goal] }));
+        emit({ kind: "goal", goalId: goal.id });
+        const thisWeekNow = weekProgress(made.data, thisWeek, workoutsNow(made.data, garminSnapshot().activities));
+        return JSON.stringify({ ok: true, saved: true, id: goal.id, version: goalVersions(made.data).length, from: goal.from, thisWeek: weekJson(thisWeekNow) });
+      });
     case "list_workouts": return with_(NoArgs, () => listWorkouts(data));
     case "get_program": return with_(ProgramIdArgs, (a) => getProgram(data, a));
     case "save_program":
@@ -1366,6 +1486,8 @@ export const TOOL_LABEL: Readonly<Partial<Record<string, string>>> = {
   get_thesis_history: "Reading the thesis",
   get_document: "Reading a document",
   write_thesis: "Writing the thesis",
+  set_weekly_goal: "Setting the weekly goal",
+  get_weeks: "Reading the weeks",
   get_progress: "Reading your progress",
   list_workouts: "Reading the library",
   get_program: "Reading a program",

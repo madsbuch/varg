@@ -8,7 +8,7 @@
  * problem the app shows in red, never as a quietly missing row.
  */
 import { invoke } from "@tauri-apps/api/core";
-import type { CalendarEntry, Chat, ChatEntry, ChatItem, LibraryDocument, Memory, ThesisVersion, ChatMessage, Exercise, PersonalRecord, SavedProgram, Session } from "../types";
+import type { CalendarEntry, Chat, ChatEntry, ChatItem, LibraryDocument, Memory, ThesisVersion, WeeklyGoal, GoalMeasure, ChatMessage, Exercise, PersonalRecord, SavedProgram, Session } from "../types";
 import { readSnapshot } from "./read";
 import { freshData, mergeBuiltIns, STORAGE_KEY } from "../lib/store";
 import { kvGet } from "../lib/kv";
@@ -89,6 +89,26 @@ export function memoryWire(m: Memory) {
 
 export function thesisWire(t: ThesisVersion) {
   return { id: t.id, writtenAt: t.writtenAt, editedBy: t.editedBy, title: t.title, body: t.body, reason: t.reason };
+}
+
+function measureWire(m: GoalMeasure) {
+  switch (m.kind) {
+    case "strength": return { kind: m.kind, minSets: m.minSets };
+    case "hard": return { kind: m.kind, zone: m.zone, minMinutes: m.minMinutes };
+    case "zoneMinutes": return { kind: m.kind, from: m.from, to: m.to };
+    case "workouts": return { kind: m.kind, minMinutes: m.minMinutes };
+  }
+}
+
+export function goalWire(g: WeeklyGoal) {
+  return {
+    id: g.id,
+    from: g.from,
+    writtenAt: g.writtenAt,
+    text: g.text,
+    targets: g.targets.map((t) => ({ label: t.label, measure: measureWire(t.measure), goal: t.goal, cap: t.cap })),
+    reason: g.reason,
+  };
 }
 
 export function documentWire(d: LibraryDocument) {
@@ -185,6 +205,14 @@ export class RustPersistence implements Persistence {
 
   async deleteThesisVersion(id: string): Promise<void> {
     await invoke("store_delete_thesis_version", { id });
+  }
+
+  async saveGoal(goal: WeeklyGoal): Promise<void> {
+    await invoke("store_save_goal", { goal: goalWire(goal) });
+  }
+
+  async deleteGoal(id: string): Promise<void> {
+    await invoke("store_delete_goal", { id });
   }
 
   async saveDocument(document: LibraryDocument): Promise<void> {

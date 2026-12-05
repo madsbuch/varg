@@ -15,7 +15,7 @@ use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use tauri::{Manager, Runtime, State};
 use varg_store::diagnostics;
-use varg_store::model::{BlobInfo, CalendarEntry, Chat, ChatEntry, LibraryDocument, Memory, ThesisVersion, ChatItem, ChatMessage, Exercise, PersonalRecord, SavedProgram, Session, Snapshot};
+use varg_store::model::{BlobInfo, CalendarEntry, Chat, ChatEntry, LibraryDocument, Memory, ThesisVersion, WeeklyGoal, ChatItem, ChatMessage, Exercise, PersonalRecord, SavedProgram, Session, Snapshot};
 use varg_store::Store;
 
 /// The file the old SQL plugin used (`sqlite:varg.db` under the app config
@@ -48,6 +48,8 @@ pub fn commands<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send +
         store_save_memory,
         store_save_thesis_version,
         store_delete_thesis_version,
+        store_save_goal,
+        store_delete_goal,
         store_save_document,
         store_delete_document,
         store_delete_memory,
@@ -175,6 +177,16 @@ pub fn store_save_thesis_version(state: State<'_, Storage>, version: ThesisVersi
 #[tauri::command]
 pub fn store_delete_thesis_version(state: State<'_, Storage>, id: String) -> Res<()> {
     store(&state)?.delete_thesis_version(&id).map_err(err)
+}
+
+#[tauri::command]
+pub fn store_save_goal(state: State<'_, Storage>, goal: WeeklyGoal) -> Res<()> {
+    store(&state)?.save_goal(&goal).map_err(err)
+}
+
+#[tauri::command]
+pub fn store_delete_goal(state: State<'_, Storage>, id: String) -> Res<()> {
+    store(&state)?.delete_goal(&id).map_err(err)
 }
 
 #[tauri::command]

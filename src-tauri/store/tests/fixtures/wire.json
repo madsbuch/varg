@@ -3995,6 +3995,59 @@
       "body": "## Principles\n- No leg lifting"
     }
   ],
+  "goals": [
+    {
+      "id": "goal-1",
+      "from": "2026-11-30",
+      "writtenAt": "2026-12-05T08:00:00.000Z",
+      "text": "Volume, no leg strength.",
+      "targets": [
+        {
+          "label": "Strength",
+          "measure": {
+            "kind": "strength",
+            "minSets": 6
+          },
+          "goal": 3
+        },
+        {
+          "label": "Hard",
+          "measure": {
+            "kind": "hard",
+            "zone": 4,
+            "minMinutes": 10
+          },
+          "goal": 3,
+          "cap": 4
+        },
+        {
+          "label": "Zone 2",
+          "measure": {
+            "kind": "zoneMinutes",
+            "from": 2,
+            "to": 2
+          },
+          "goal": 150
+        },
+        {
+          "label": "Workouts",
+          "measure": {
+            "kind": "workouts",
+            "minMinutes": 20
+          },
+          "goal": 5
+        }
+      ],
+      "reason": "Owner asked"
+    },
+    {
+      "id": "goal-2",
+      "from": "2026-12-07",
+      "writtenAt": "2026-12-05T09:00:00.000Z",
+      "text": "Holiday: no goal.",
+      "targets": []
+    }
+  ],
   "documents": [
     {
       "id": "doc-1",
@@ -4140,6 +4193,15 @@
       "chatId": "chat-b",
       "seq": 9,
       "body": {
+        "kind": "goal",
+        "goalId": "goal-1"
+      }
+    },
+    {
+      "id": "i9",
+      "chatId": "chat-b",
+      "seq": 10,
+      "body": {
         "kind": "program",
         "template": {
           "id": "mimir-x",
@@ -4233,9 +4295,9 @@
       }
     },
     {
-      "id": "i9",
+      "id": "i10",
       "chatId": "chat-b",
-      "seq": 10,
+      "seq": 11,
       "body": {
         "kind": "program",
         "template": {

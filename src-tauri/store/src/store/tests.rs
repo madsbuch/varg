@@ -1,5 +1,5 @@
 use super::*;
-use crate::model::{Author, DocKind, DocStatus, DocumentValue, LibraryDocument, ThesisVersion, ValueFlag, Category, Recovery, SetTarget, ChatItem, ChatMessage, GearId, Intensity, Level, Metric, MusicProfile, PerSide, Plan, PrKind, SetId, Side, Template};
+use crate::model::{GoalMeasure, GoalTarget, WeeklyGoal, Author, DocKind, DocStatus, DocumentValue, LibraryDocument, ThesisVersion, ValueFlag, Category, Recovery, SetTarget, ChatItem, ChatMessage, GearId, Intensity, Level, Metric, MusicProfile, PerSide, Plan, PrKind, SetId, Side, Template};
 use std::path::PathBuf;
 
 fn temp_db(name: &str) -> PathBuf {
@@ -79,13 +79,13 @@ fn fresh_database_records_the_versions_drizzle_files_map_to() {
     for (_, v) in DRIZZLE_TO_DIESEL {
         assert!(versions.iter().any(|x| x == v), "migration {v} not recorded: {versions:?}");
     }
-    assert_eq!(versions.len(), 12);
+    assert_eq!(versions.len(), 13);
 }
 
 #[test]
 fn schema_matches_migrations() {
     let store = Store::open_in_memory().expect("open");
-    let expect: [(&str, &[&str]); 15] = [
+    let expect: [(&str, &[&str]); 16] = [
         ("exercises", &["id", "name", "category", "metric", "muscles", "built_in", "guide"]),
         ("personal_records", &["id", "exercise_id", "kind", "value", "reps", "date", "session_id", "note", "manual"]),
         ("session_entries", &["id", "session_id", "exercise_id", "position", "note"]),
@@ -99,6 +99,7 @@ fn schema_matches_migrations() {
         ("mimir_chats", &["id", "title", "created_at", "answering"]),
         ("mimir_memories", &["id", "text", "created_at"]),
         ("thesis_versions", &["id", "written_at", "edited_by", "title", "body", "reason"]),
+        ("weekly_goals", &["id", "week_from", "written_at", "text", "targets", "reason"]),
         ("documents", &["id", "created_at", "document_date", "title", "kind", "note", "filename", "media_type", "summary", "values_json", "status", "error", "model"]),
         ("blobs", &["store", "key", "title", "mime", "created_at", "bytes"]),
     ];
@@ -127,6 +128,7 @@ fn schema_matches_migrations() {
             mimir_memories::table.select(MemoryRow::as_select()).load(c)?;
             calendar::table.select(CalendarRow::as_select()).load(c)?;
             thesis_versions::table.select(ThesisRow::as_select()).load(c)?;
+            weekly_goals::table.select(GoalRow::as_select()).load(c)?;
             documents::table.select(DocumentRow::as_select()).load(c)?;
             blobs::table.select(BlobRow::as_select()).load(c)?;
             Ok(())
@@ -389,6 +391,42 @@ fn every_thesis_version_is_kept_in_the_order_written() {
     assert_eq!(store.load().expect("load").thesis, vec![v("t1", "2026-11-29T09:00:00Z", Author::Mimir), v("t2", "2026-11-29T10:00:00Z", Author::You)]);
 }
 
+// Spec: GOL-1, GOL-2
+#[test]
+fn weekly_goals_keep_every_version_and_name_a_row_that_does_not_read() {
+    let store = Store::open_in_memory().expect("open");
+    let g = |id: &str, at: &str| WeeklyGoal {
+        id: id.into(),
+        from: "2026-11-30".into(),
+        written_at: at.into(),
+        text: "Volume without leg strength".into(),
+        targets: vec![
+            GoalTarget { label: "Strength".into(), measure: GoalMeasure::Strength { min_sets: 6 }, goal: 3, cap: None },
+            GoalTarget { label: "Hard".into(), measure: GoalMeasure::Hard { zone: 4, min_minutes: 10 }, goal: 3, cap: Some(4) },
+            GoalTarget { label: "Zone 2".into(), measure: GoalMeasure::ZoneMinutes { from: 2, to: 2 }, goal: 150, cap: None },
+            GoalTarget { label: "Workouts".into(), measure: GoalMeasure::Workouts { min_minutes: 20 }, goal: 5, cap: None },
+        ],
+        reason: Some("asked".into()),
+    };
+    store.save_goal(&g("g2", "2026-12-05T10:00:00Z")).expect("g2");
+    store.save_goal(&g("g1", "2026-12-05T09:00:00Z")).expect("g1");
+    store
+        .with(|c| {
+            diesel::sql_query(
+                "INSERT INTO weekly_goals (id, week_from, written_at, text, targets) VALUES ('bad', '2026-11-30', 'z', 'x', '[{\"label\":\"X\",\"measure\":{\"kind\":\"vibes\"},\"goal\":1}]')",
+            )
+            .execute(c)?;
+            Ok(())
+        })
+        .expect("seed");
+    let snap = store.load().expect("load");
+    assert_eq!(snap.goals, vec![g("g1", "2026-12-05T09:00:00Z"), g("g2", "2026-12-05T10:00:00Z")]);
+    assert_eq!(snap.problems.len(), 1);
+    assert!(snap.problems[0].starts_with("weekly goal bad: targets:"), "{:?}", snap.problems);
+    store.delete_goal("g1").expect("delete");
+    assert_eq!(store.load().expect("load").goals, vec![g("g2", "2026-12-05T10:00:00Z")]);
+}
+
 // Spec: DOC-1, DOC-2
 #[test]
 fn a_document_keeps_what_was_read_off_it_and_a_bad_row_is_named() {
@@ -525,6 +563,9 @@ fn wire_fixture_decodes_and_round_trips() {
     }
     for t in &sent.thesis {
         store.save_thesis_version(t).expect("thesis");
+    }
+    for g in &sent.goals {
+        store.save_goal(g).expect("goal");
     }
     for d in &sent.documents {
         store.save_document(d).expect("document");
@@ -728,4 +769,15 @@ fn enums_match_the_app() {
     .map(|p| serde_json::to_value(p).expect("json")["kind"].as_str().unwrap_or_default().to_owned())
     .collect();
     assert_eq!(kinds, rust_kinds, "plan kinds");
+    let measures: Vec<String> = get("goalMeasureKind").into_iter().filter_map(|v| v.as_str().map(str::to_owned)).collect();
+    let rust_measures: Vec<String> = [
+        GoalMeasure::Strength { min_sets: 0 },
+        GoalMeasure::Hard { zone: 0, min_minutes: 0 },
+        GoalMeasure::ZoneMinutes { from: 0, to: 0 },
+        GoalMeasure::Workouts { min_minutes: 0 },
+    ]
+    .iter()
+    .map(|m| serde_json::to_value(m).expect("json")["kind"].as_str().unwrap_or_default().to_owned())
+    .collect();
+    assert_eq!(measures, rust_measures, "goal measure kinds");
 }

@@ -15,6 +15,9 @@ import type {
   ChatSchema,
   MemorySchema,
   ThesisVersionSchema,
+  WeeklyGoalSchema,
+  GoalTargetSchema,
+  GoalMeasureSchema,
   LibraryDocumentSchema,
   DocumentValueSchema,
   ChatMessageSchema,
@@ -143,6 +146,10 @@ export type Chat = z.infer<typeof ChatSchema>;
 export type Memory = z.infer<typeof MemorySchema>;
 /** One version of the training thesis. */
 export type ThesisVersion = z.infer<typeof ThesisVersionSchema>;
+/** One version of the weekly goal, one of its counters, and what that counts. */
+export type WeeklyGoal = z.infer<typeof WeeklyGoalSchema>;
+export type GoalTarget = z.infer<typeof GoalTargetSchema>;
+export type GoalMeasure = z.infer<typeof GoalMeasureSchema>;
 /** A document in the library, and one value read off it. */
 export type LibraryDocument = z.infer<typeof LibraryDocumentSchema>;
 export type DocumentValue = z.infer<typeof DocumentValueSchema>;
@@ -167,6 +174,8 @@ export interface AppData {
   calendar: CalendarEntry[];
   /** Every version of the training thesis, oldest first (lib/thesis.ts). */
   thesis: ThesisVersion[];
+  /** Every version of the weekly goal (lib/goals.ts). */
+  goals: WeeklyGoal[];
   /** The document library: blood tests, reports (lib/documents.ts). */
   documents: LibraryDocument[];
   /** The conversations with Mímir. */

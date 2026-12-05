@@ -36,6 +36,7 @@ function emptyData(): AppData {
     programs: firstPrograms().map((template) => ({ id: template.id, template, savedAt: FIRST_PROGRAMS_AT })),
     calendar: [],
     thesis: [],
+    goals: [],
     documents: [],
     mimir: { chats: [], memories: [], items: [], messages: [] },
   };

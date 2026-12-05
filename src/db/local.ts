@@ -11,6 +11,7 @@ import type {
   ChatEntry,
   Memory,
   ThesisVersion,
+  WeeklyGoal,
   LibraryDocument,
   ChatItem,
   ChatMessage,
@@ -105,6 +106,18 @@ export class LocalStoragePersistence implements Persistence {
 
   deleteThesisVersion(id: string): Promise<void> {
     this.cache = { ...this.cache, thesis: this.cache.thesis.filter((t) => t.id !== id) };
+    this.flush();
+    return Promise.resolve();
+  }
+
+  saveGoal(goal: WeeklyGoal): Promise<void> {
+    this.cache = { ...this.cache, goals: this.upsert(this.cache.goals, goal) };
+    this.flush();
+    return Promise.resolve();
+  }
+
+  deleteGoal(id: string): Promise<void> {
+    this.cache = { ...this.cache, goals: this.cache.goals.filter((g) => g.id !== id) };
     this.flush();
     return Promise.resolve();
   }

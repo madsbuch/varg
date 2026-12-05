@@ -75,6 +75,12 @@
     "ride",
     "logged"
   ],
+  "goalMeasureKind": [
+    "strength",
+    "hard",
+    "zoneMinutes",
+    "workouts"
+  ],
   "author": [
     "mimir",
     "you"

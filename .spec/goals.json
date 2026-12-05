@@ -1,0 +1,68 @@
+{
+  "$schema": "https://raw.githubusercontent.com/madsbuch/better-github/main/schema/spec.schema.json",
+  "title": "Weekly goals",
+  "summary": "What a week of training must hold, counted by the app from what was done: the owner picks the days.",
+  "order": 10,
+  "description": "The calendar says when; a weekly goal says what the week must contain, for an owner who wants freedom in the days: \"3 strength, 3 hard, 150 minutes of zone 2\". A goal is a few lines of why and a handful of counters. Mímir writes it with the owner; the app counts it, so the score never depends on a model reading prose. Each counter is one of a closed list of measures over what was actually done (logged sets, minutes in each heart-rate zone), never over what a program is called.",
+  "related": ["calendar", "thesis"],
+  "stories": [
+    {
+      "id": "GOL-US-1",
+      "as": "someone who trains by feel within a week",
+      "want": "a weekly target of strength, intensity and aerobic minutes instead of fixed days",
+      "soThat": "I choose the days and still see whether the week was done",
+      "requirements": ["#GOL-1", "#GOL-2", "#GOL-3", "#GOL-5"]
+    },
+    {
+      "id": "GOL-US-2",
+      "as": "someone planning with an AI trainer",
+      "want": "the trainer to set the targets with me and argue from the same count I see",
+      "soThat": "the score is the app's arithmetic, not the model's impression",
+      "requirements": ["#GOL-4", "#GOL-6"]
+    }
+  ],
+  "requirements": [
+    {
+      "id": "GOL-1",
+      "text": "The app keeps a weekly goal: a short text saying what the weeks are for and at most `goals.max-targets` counters, each a label, a measure, a whole-number goal and an optional cap. Every change is a new version applying from a Monday; a week (Monday to Sunday, local days) is held to the newest version written for it or before it, and a version without counters ends the goal."
+    },
+    {
+      "id": "GOL-2",
+      "text": "A counter's measure is one of: workouts with at least a number of done sets of weight × reps exercises; workouts with at least a number of minutes at or above a heart-rate zone; minutes in a range of heart-rate zones; workouts of at least a number of minutes. No other measure is kept."
+    },
+    {
+      "id": "GOL-3",
+      "text": "The app counts each week from the finished sessions and the watch's activities: a session overlapping a watch activity takes the watch's minutes per zone, the strap's recording against the owner's zones only when the watch has none, and a watch activity Varg did not log counts on its own. A workout counts toward every counter it meets. A workout with no heart rate counts toward no heart-rate counter, and the week names it."
+    },
+    {
+      "id": "GOL-4",
+      "text": "Mímir writes the weekly goal with a tool only when the owner asked for it or agreed to it, never for a week that has passed; a goal that breaks a rule comes back to Mímir with each problem's path, and nothing is saved. A version Mímir writes shows in the chat as a card of its counters.",
+      "related": ["#counsel.ACT-3", "#THS-2"]
+    },
+    {
+      "id": "GOL-5",
+      "text": "The Den shows this week's counters, each as done against its goal, met or over its cap, and the days left; the workouts without heart rate are named in red."
+    },
+    {
+      "id": "GOL-6",
+      "text": "Every chat with Mímir carries the goal in force and this week's count, and Mímir can read past weeks against their goals; it plans and recommends toward what the week still lacks.",
+      "related": ["#THS-3"]
+    }
+  ],
+  "values": [
+    {
+      "id": "goals.max-targets",
+      "type": "number",
+      "value": 6,
+      "unit": "counters",
+      "description": "The most counters one weekly goal holds."
+    },
+    {
+      "id": "goals.text-length",
+      "type": "number",
+      "value": 1000,
+      "unit": "characters",
+      "description": "The longest text a weekly goal holds."
+    }
+  ]
+}

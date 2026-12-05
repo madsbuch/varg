@@ -34,14 +34,15 @@ import {
   parseJsonAs,
   PerSideSchema,
   PlanSchema,
+  GoalMeasureSchema,
   PRKindSchema,
   SetIdSchema,
   SideSchema,
   TemplateSchema,
 } from "../src/lib/schema";
-import { calendarWire, chatRowWire, chatWire, documentWire, memoryWire, exerciseWire, programWire, prWire, sessionWire, thesisWire } from "../src/db/rust";
+import { calendarWire, chatRowWire, chatWire, documentWire, goalWire, memoryWire, exerciseWire, programWire, prWire, sessionWire, thesisWire } from "../src/db/rust";
 import { readDataBlob, readSnapshot } from "../src/db/read";
-import type { CalendarEntry, Chat, ChatItem, ChatMessage, Exercise, LibraryDocument, Memory, Session, ThesisVersion } from "../src/types";
+import type { CalendarEntry, Chat, ChatItem, ChatMessage, Exercise, LibraryDocument, Memory, Session, ThesisVersion, WeeklyGoal } from "../src/types";
 import { must } from "./must";
 
 /** A value as it comes back from JSON: undefined fields gone. */
@@ -100,6 +101,7 @@ const items: ChatItem[] = [
   { kind: "exercise", exerciseId: "ex-mimir-skierg" },
   { kind: "memory", memoryId: "memory-1", text: "Left knee: no jumps", forgot: false },
   { kind: "thesis", versionId: "thesis-1" },
+  { kind: "goal", goalId: "goal-1" },
   { kind: "program", template: { ...emomTpl, id: "mimir-x" }, saved: true },
   { kind: "program", template: { ...emomTpl, id: "mimir-y" }, replaces: "mimir-x" },
 ];
@@ -143,6 +145,19 @@ const thesis: ThesisVersion[] = [
   { id: "thesis-1", writtenAt: "2026-11-29T08:00:00.000Z", editedBy: "mimir", title: "Engine first", body: "## Principles\n- Zone 2 is rest", reason: "Owner asked" },
   { id: "thesis-2", writtenAt: "2026-11-29T09:00:00.000Z", editedBy: "you", title: "Engine first", body: "## Principles\n- No leg lifting" },
 ];
+// Every measure, a cap and none, a reason and none, and a version that ends the goal.
+const goals: WeeklyGoal[] = [
+  {
+    id: "goal-1", from: "2026-11-30", writtenAt: "2026-12-05T08:00:00.000Z", text: "Volume, no leg strength.", reason: "Owner asked",
+    targets: [
+      { label: "Strength", measure: { kind: "strength", minSets: 6 }, goal: 3 },
+      { label: "Hard", measure: { kind: "hard", zone: 4, minMinutes: 10 }, goal: 3, cap: 4 },
+      { label: "Zone 2", measure: { kind: "zoneMinutes", from: 2, to: 2 }, goal: 150 },
+      { label: "Workouts", measure: { kind: "workouts", minMinutes: 20 }, goal: 5 },
+    ],
+  },
+  { id: "goal-2", from: "2026-12-07", writtenAt: "2026-12-05T09:00:00.000Z", text: "Holiday: no goal.", targets: [] },
+];
 const documents: LibraryDocument[] = [
   {
     id: "doc-1", createdAt: "2026-11-29T08:00:00.000Z", documentDate: "2026-11-20", title: "Blood panel", kind: "lab", note: "Annual check",
@@ -171,6 +186,7 @@ const wire = json({
   ],
   calendar: calendar.map(calendarWire),
   thesis: thesis.map(thesisWire),
+  goals: goals.map(goalWire),
   documents: documents.map(documentWire),
   mimirChats: chats.map(chatRowWire),
   mimirMemories: memories.map(memoryWire),
@@ -196,6 +212,7 @@ describe("the bridge", () => {
       setId: SetIdSchema.options,
       gearId: GearIdSchema.options,
       planKind: PlanSchema.options.map((o) => o.shape.kind.value),
+      goalMeasureKind: GoalMeasureSchema.options.map((o) => o.shape.kind.value),
       author: AuthorSchema.options,
       docKind: DocKindSchema.options,
       docStatus: DocStatusSchema.options,
@@ -216,6 +233,7 @@ describe("the bridge", () => {
     expect(data.mimir.memories).toEqual(memories);
     expect(data.calendar).toEqual(calendar);
     expect(data.thesis).toEqual(thesis);
+    expect(data.goals).toEqual(goals);
     expect(data.documents).toEqual(documents);
     expect(data.programs.find((p) => p.id === "mimir-tue")?.oneOff).toBe(true);
     expect(data.mimir.items.map((r) => r.chatId)).toEqual(items.map((_, i) => (i < 3 ? "chat-a" : "chat-b")));

@@ -26,6 +26,8 @@ import { templateLength } from "../lib/catalog";
 import { formatSeconds } from "../lib/units";
 import { schemeOf } from "../lib/plan";
 import { uid } from "../lib/store";
+import { measureLabel, progressLabel, weekEnd, weekOf, weekProgress, workoutsNow, type TargetProgress, type WeekProgress } from "../lib/goals";
+import { openSettings } from "../lib/nav";
 
 /** How far ahead an entry can be moved from the Den. */
 const MOVE_DAYS = 14;
@@ -79,6 +81,7 @@ export default function Home({ goto, openWorkout }: { goto: (t: Tab, view?: Saga
   }, [finished]);
 
   const todays = entriesOn(data, today);
+  const week = useMemo(() => weekProgress(data, weekOf(today), workoutsNow(data, garmin.activities)), [data, today, garmin.activities]);
 
   return (
     <div className="screen den">
@@ -112,6 +115,8 @@ export default function Home({ goto, openWorkout }: { goto: (t: Tab, view?: Saga
           </>
         )}
       </section>
+
+      {week.goal && <WeekCard week={week} today={today} hasGarmin={hasGarmin} />}
 
       {hasGarmin && (garmin.readiness ?? garmin.error) && (
         <ReadinessCard
@@ -174,6 +179,64 @@ export default function Home({ goto, openWorkout }: { goto: (t: Tab, view?: Saga
         />
       )}
     </div>
+  );
+}
+
+/** Days left in the week, today included. */
+function daysLeft(week: string, today: string): number {
+  let n = 0;
+  for (let d = today; d <= weekEnd(week); d = addDays(d, 1)) n++;
+  return n;
+}
+
+/**
+ * This week against the weekly goal (.spec/goals.json): each counter as
+ * done against its goal, met or over its cap. The app's count from what
+ * was done; a counter opens what it counted.
+ */
+// Spec: GOL-5
+function WeekCard({ week, today, hasGarmin }: { week: WeekProgress; today: string; hasGarmin: boolean }) {
+  const [open, setOpen] = useState<TargetProgress | null>(null);
+  const left = daysLeft(week.week, today);
+  const hr = week.targets.some((t) => t.target.measure.kind === "hard" || t.target.measure.kind === "zoneMinutes");
+  return (
+    <section className="den-week">
+      <div className="den-week-head">
+        <span className="den-week-title">This week</span>
+        <span className="den-week-left">{left === 1 ? "Last day" : `${left} days left`}</span>
+      </div>
+      {week.targets.map((t) => {
+        const pct = Math.min(100, Math.round((t.value / t.target.goal) * 100));
+        return (
+          <button key={t.target.label} className={`den-week-row ${t.met ? "met" : ""} ${t.over ? "over" : ""}`} onClick={() => { setOpen(t); }}>
+            <span className="den-week-label">{t.target.label}</span>
+            <span className="den-week-bar" aria-hidden><i style={{ width: `${pct}%` }} /></span>
+            <span className="den-week-count">{t.met && !t.over ? <IconCheck /> : null}{progressLabel(t)}</span>
+          </button>
+        );
+      })}
+      {week.noHeartRate.length > 0 && (
+        <div className="den-week-warn">No HR · {week.noHeartRate.map((w) => w.name).join(", ")}</div>
+      )}
+      {hr && !hasGarmin && (
+        <button className="den-week-warn link" onClick={() => { openSettings("garmin"); }}>No watch · strap only</button>
+      )}
+      {open && (
+        <Sheet title={open.target.label} onClose={() => { setOpen(null); }}>
+          <div className="muted" style={{ marginTop: -4, marginBottom: 12 }}>
+            {progressLabel(open)}{open.target.cap !== undefined ? ` · max ${open.target.cap}` : ""} · {measureLabel(open.target.measure)}
+          </div>
+          {open.counted.length === 0 && <div className="muted">Nothing yet</div>}
+          {open.counted.map((w) => (
+            <div key={w.key} className="den-week-counted">
+              <span className="den-entry-name">{w.name}</span>
+              <span className="den-entry-sub">{dayLabel(w.day, today)}</span>
+            </div>
+          ))}
+          {week.goal && <div className="den-week-why">{week.goal.text}</div>}
+        </Sheet>
+      )}
+    </section>
   );
 }
 

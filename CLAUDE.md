@@ -402,6 +402,25 @@ joints and makes limbs shrink in the intermediate frames.
   `DAYS_AHEAD` days after; the owner moves, removes and adds entries there.
   A planned workout is done once a session of its program is finished on
   its day (`isDone`).
+- **Weekly goals.** What a week must hold, the days free
+  (`AppData.goals`, the `weekly_goals` table; `lib/goals.ts`,
+  .spec/goals.json): a text and at most `MAX_TARGETS` counters, each a
+  label, a measure, a whole goal and an optional cap. **The app counts,
+  never the model:** a measure is one of a closed list
+  (`GoalMeasureSchema`: strength = done weight × reps sets, hard =
+  minutes at or above a zone, zoneMinutes, workouts), each a pure function
+  of what was done (`workoutsOf`, `contribution`), never of a program's
+  name or kind. Heart rate is the watch's for a session it overlaps, the
+  strap's trace against the Skipan zones only when the watch has none, and
+  a watch activity Varg never saw counts on its own; a workout without
+  heart rate counts toward no heart-rate counter and is named in red. Every
+  change is a new version from a Monday, never before this week's: a week
+  is held to the newest version written for it or before it (`goalFor`),
+  and `targets: []` ends the goal. Mímir writes it with `set_weekly_goal`
+  only when asked or agreed, reads `get_weeks`, and every chat carries this
+  week's count (`goalBlock`). A new kind of counter is one `GoalMeasure`
+  case (schema, Rust `model.rs`, `measureProblems`, `contribution`,
+  `measureLabel`) and Mímir's prompt; never free text the model reads.
 - **Music screens.** The music library is a stack of real screens in
   the Saga's Lore (`views/Music.tsx`: sets, a set's songs, new song, own tracks, one
   track), owned by the Library so Back pops one screen. Don't bring back

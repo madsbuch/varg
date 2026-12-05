@@ -14,7 +14,7 @@ session, tap one for its sets and records, with **Afrek**, the personal
 records, as its second half), **Mímir** (the trainer). The
 **Saga** also holds the lore (the exercise manual and the music library).
 The **Den** is the calendar: today, and the days ahead, planned with
-Mímir. **Skipan** (settings) is the gear at the top right of every screen.
+Mímir, and this week against your weekly goal. **Skipan** (settings) is the gear at the top right of every screen.
 
 Built with **Tauri 2 · Bun · TypeScript · React**, targeting **Android**.
 
@@ -111,6 +111,11 @@ conventions are documented in [CLAUDE.md](CLAUDE.md).
   change it), written by Mímir with you and kept in the Saga's Lore. Every
   chat with Mímir carries it and plans by it; you can edit it by hand, and
   every version is kept.
+- **Weekly goals** — what a week must hold, with the days left free:
+  "3 strength, 3 hard, 150 minutes of zone 2". Mímir sets the goal with
+  you; the app counts it from what you did (logged sets, minutes in each
+  heart-rate zone from the watch or the strap, walks the watch saw
+  included), and the Den shows the week's counters and the days left.
 - **Documents** — add blood tests, scan reports and letters as a photo or
   PDF (Saga → Lore → Documents). A model reads each one once, in the
   background: its date, a summary and every value with its reference

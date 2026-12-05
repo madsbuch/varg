@@ -12,11 +12,11 @@ use serde_json::Value;
 use crate::legacy::{read_chat_item, read_template};
 
 use crate::model::{
-    enum_from_text, enum_text, BlobInfo, CalendarEntry, Chat, ChatEntry, DocumentValue, Guide, LibraryDocument, Memory, ChatItem, ChatMessage, Exercise, HeartRate, PersonalRecord, SavedProgram, Session, SetTarget, ThesisVersion,
+    enum_from_text, enum_text, BlobInfo, CalendarEntry, Chat, ChatEntry, DocumentValue, Guide, LibraryDocument, Memory, ChatItem, ChatMessage, Exercise, HeartRate, PersonalRecord, SavedProgram, Session, SetTarget, ThesisVersion, WeeklyGoal,
     SessionEntry, Snapshot, WorkoutSet,
 };
 use crate::schema::{
-    blobs, calendar, documents, exercises, mimir_chats, mimir_items, mimir_memories, mimir_messages, personal_records, programs, session_entries, sessions, settings, thesis_versions,
+    blobs, calendar, documents, exercises, mimir_chats, mimir_items, mimir_memories, mimir_messages, personal_records, programs, session_entries, sessions, settings, thesis_versions, weekly_goals,
     workout_sets,
 };
 
@@ -202,6 +202,22 @@ struct DocumentRow {
     status: String,
     error: Option<String>,
     model: Option<String>,
+}
+
+#[derive(Queryable, Selectable, Insertable, AsChangeset)]
+#[diesel(table_name = weekly_goals, check_for_backend(diesel::sqlite::Sqlite), treat_none_as_null = true)]
+struct GoalRow {
+    id: String,
+    week_from: String,
+    written_at: String,
+    text: String,
+    targets: String,
+    reason: Option<String>,
+}
+
+fn goal_from(row: GoalRow) -> std::result::Result<WeeklyGoal, String> {
+    let targets = serde_json::from_str(&row.targets).map_err(|e| format!("weekly goal {}: targets: {e}", row.id))?;
+    Ok(WeeklyGoal { id: row.id, from: row.week_from, written_at: row.written_at, text: row.text, targets, reason: row.reason })
 }
 
 fn thesis_from(row: ThesisRow) -> std::result::Result<ThesisVersion, String> {
@@ -518,6 +534,12 @@ impl Store {
                     Err(p) => snap.problems.push(p),
                 }
             }
+            for row in weekly_goals::table.select(GoalRow::as_select()).order((weekly_goals::written_at, weekly_goals::id)).load(c)? {
+                match goal_from(row) {
+                    Ok(g) => snap.goals.push(g),
+                    Err(p) => snap.problems.push(p),
+                }
+            }
             for row in documents::table.select(DocumentRow::as_select()).order((documents::created_at, documents::id)).load(c)? {
                 match document_from(row) {
                     Ok(d) => snap.documents.push(d),
@@ -802,6 +824,34 @@ impl Store {
     pub fn delete_thesis_version(&self, id: &str) -> Result<()> {
         self.with(|c| {
             diesel::delete(thesis_versions::table.find(id)).execute(c)?;
+            Ok(())
+        })
+    }
+
+    /// A goal version is written once and never changed: a new goal is a new row.
+    pub fn save_goal(&self, g: &WeeklyGoal) -> Result<()> {
+        let row = GoalRow {
+            id: g.id.clone(),
+            week_from: g.from.clone(),
+            written_at: g.written_at.clone(),
+            text: g.text.clone(),
+            targets: serde_json::to_string(&g.targets)?,
+            reason: g.reason.clone(),
+        };
+        self.with(|c| {
+            diesel::insert_into(weekly_goals::table)
+                .values(&row)
+                .on_conflict(weekly_goals::id)
+                .do_update()
+                .set(&row)
+                .execute(c)?;
+            Ok(())
+        })
+    }
+
+    pub fn delete_goal(&self, id: &str) -> Result<()> {
+        self.with(|c| {
+            diesel::delete(weekly_goals::table.find(id)).execute(c)?;
             Ok(())
         })
     }

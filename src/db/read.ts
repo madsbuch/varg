@@ -12,6 +12,7 @@ import {
   ChatSchema,
   MemorySchema,
   ThesisVersionSchema,
+  WeeklyGoalSchema,
   LibraryDocumentSchema,
   ChatMessageEntrySchema,
   ExerciseSchema,
@@ -34,7 +35,7 @@ export function each<S extends z.ZodType>(rows: readonly unknown[], schema: S, p
   return out;
 }
 
-const emptyData = (): AppData => ({ version: 1, exercises: [], sessions: [], prs: [], programs: [], calendar: [], thesis: [], documents: [], mimir: { chats: [], memories: [], items: [], messages: [] } });
+const emptyData = (): AppData => ({ version: 1, exercises: [], sessions: [], prs: [], programs: [], calendar: [], thesis: [], goals: [], documents: [], mimir: { chats: [], memories: [], items: [], messages: [] } });
 
 /** What `store_load` sends: the snapshot, every row read on its own. */
 export function readSnapshot(raw: unknown): Loaded {
@@ -51,6 +52,7 @@ export function readSnapshot(raw: unknown): Loaded {
     programs: each(s.programs, SavedProgramSchema, "programs", problems),
     calendar: each(s.calendar, CalendarEntrySchema, "calendar", problems),
     thesis: each(s.thesis, ThesisVersionSchema, "thesis", problems),
+    goals: each(s.goals, WeeklyGoalSchema, "goals", problems),
     documents: each(s.documents, LibraryDocumentSchema, "documents", problems),
     mimir: {
       chats: each(s.mimirChats, ChatSchema, "mimirChats", problems),
@@ -74,6 +76,7 @@ const DataBlobSchema = z.object({
   programs: z.array(z.unknown()).optional(),
   calendar: z.array(z.unknown()).optional(),
   thesis: z.array(z.unknown()).optional(),
+  goals: z.array(z.unknown()).optional(),
   documents: z.array(z.unknown()).optional(),
   mimir: z
     .object({ chats: z.array(z.unknown()).optional(), memories: z.array(z.unknown()).optional(), items: z.array(z.unknown()), messages: z.array(z.unknown()) })
@@ -103,6 +106,7 @@ export function readDataBlob(raw: unknown): Loaded {
     programs: each(b.programs ?? [], SavedProgramSchema, "programs", problems),
     calendar: each(b.calendar ?? [], CalendarEntrySchema, "calendar", problems),
     thesis: each(b.thesis ?? [], ThesisVersionSchema, "thesis", problems),
+    goals: each(b.goals ?? [], WeeklyGoalSchema, "goals", problems),
     documents: each(b.documents ?? [], LibraryDocumentSchema, "documents", problems),
     mimir: { chats: [], memories: [], items: [], messages: [] },
   };

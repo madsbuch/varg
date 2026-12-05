@@ -399,6 +399,8 @@ export const ChatItemSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("memory"), memoryId: id, text, forgot: z.boolean() }),
   /** A version of the training thesis Mímir wrote (Spec: THS-3). */
   z.strictObject({ kind: z.literal("thesis"), versionId: id }),
+  /** A version of the weekly goal Mímir wrote (Spec: GOL-4). */
+  z.strictObject({ kind: z.literal("goal"), goalId: id }),
   /** Something Mímir read, as a label (Spec: counsel.CHT-4). */
   z.strictObject({ kind: z.literal("query"), tool: id, label: text }),
   z.strictObject({
@@ -482,6 +484,50 @@ export const LibraryDocumentSchema = z.strictObject({
   /** The model that read it. */
   model: text.optional(),
 });
+/* ------------------------------ Weekly goals ------------------------------- */
+
+/**
+ * What a weekly target counts (Spec: GOL-2): a closed list, each a pure
+ * function of what was done (lib/goals.ts), never of what a program is
+ * called. Bounds are the goal rules' (goalProblems), not the stored shape's.
+ */
+export const GoalMeasureSchema = z.discriminatedUnion("kind", [
+  /** Workouts with at least `minSets` logged sets of weight × reps exercises. */
+  z.strictObject({ kind: z.literal("strength"), minSets: z.int() }),
+  /** Workouts with at least `minMinutes` at or above heart-rate zone `zone`. */
+  z.strictObject({ kind: z.literal("hard"), zone: z.int(), minMinutes: z.int() }),
+  /** Minutes in heart-rate zones `from` to `to`, summed over the week. */
+  z.strictObject({ kind: z.literal("zoneMinutes"), from: z.int(), to: z.int() }),
+  /** Workouts of at least `minMinutes`. */
+  z.strictObject({ kind: z.literal("workouts"), minMinutes: z.int() }),
+]);
+
+/** One counter of a weekly goal: "Strength 3", "Zone 2 150 min". */
+export const GoalTargetSchema = z.strictObject({
+  label,
+  measure: GoalMeasureSchema,
+  /** At least this many in the week (minutes for zoneMinutes). */
+  goal: z.int(),
+  /** No more than this many: where too much is the risk. */
+  cap: z.int().optional(),
+});
+
+/**
+ * One version of the weekly goal (Spec: GOL-1): what a week must hold,
+ * from the week starting `from` (a Monday). Every change is a new version;
+ * a week is held to the newest version written for it or before it.
+ */
+export const WeeklyGoalSchema = z.strictObject({
+  id,
+  from: DaySchema,
+  writtenAt: id,
+  /** The why, in a few lines: what the weeks are for. */
+  text,
+  /** No targets: no weekly goal from `from` on. */
+  targets: z.array(GoalTargetSchema),
+  reason: text.optional(),
+});
+
 export const ChatItemEntrySchema = chatEntrySchema(ChatItemSchema);
 export const ChatMessageEntrySchema = chatEntrySchema(ChatMessageSchema);
 
@@ -498,6 +544,7 @@ export const SnapshotSchema = z.strictObject({
   programs: z.array(z.unknown()),
   calendar: z.array(z.unknown()),
   thesis: z.array(z.unknown()),
+  goals: z.array(z.unknown()),
   documents: z.array(z.unknown()),
   mimirChats: z.array(z.unknown()),
   mimirMemories: z.array(z.unknown()),
